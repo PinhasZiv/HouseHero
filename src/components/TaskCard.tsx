@@ -102,7 +102,10 @@ export function TaskCard({
 
   // Marked today but dated earlier: shown exactly like a completion today.
   const markedEarlier = markedToday && info.status !== 'completed_today' && task.last_completed_date !== null
-  const shownStatus = markedEarlier ? 'completed_today' : info.status
+  // A snoozed task was put off on purpose - it never reads as late (no red
+  // stripe, no "late by" badge) while the snooze runs.
+  const snoozed = Boolean(snoozedUntil) && (info.status === 'late' || info.status === 'due')
+  const shownStatus = markedEarlier ? 'completed_today' : snoozed ? 'snoozed' : info.status
   const isChecked = shownStatus === 'completed_today' || shownStatus === 'done'
   // Undoing only ever applies the same day it happened - an older completion
   // stays checked, but settled, with nothing left to tap.
@@ -235,7 +238,7 @@ export function TaskCard({
           {/* A task's title can be Hebrew or English; plaintext lets each name
               read in its own natural direction inside an RTL interface. */}
           <h3 className="task-name">{task.title}</h3>
-          {info.status === 'late' && (
+          {info.status === 'late' && !snoozed && (
             <span className="badge badge-late">{t.task.badgeLate(info.daysLate)}</span>
           )}
           {info.status === 'due' && !hideDueBadge && <span className="badge badge-due">{t.task.badgeDue}</span>}
