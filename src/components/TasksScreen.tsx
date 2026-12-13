@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import * as api from '../lib/api'
 import type { CompletionChoice } from '../lib/api'
 import { classify, compareByCompletion, compareBySchedule, daysBetween, todayIn, withPause } from '../lib/taskDue'
+import { activeSnooze } from '../lib/snoozeStatus'
 import { useApp } from '../state/AppState'
+import { useSnooze } from '../state/useSnooze'
 import { useCompletion } from '../state/useCompletion'
 import { useSkip } from '../state/useSkip'
 import { draftToNewTask, useAddTask } from '../state/useAddTask'
@@ -22,7 +24,8 @@ const RECENT_DONE_DAYS = 7
 
 /** Every task in the selected space, whether or not it needs anything today. */
 export function TasksScreen() {
-  const { tasks, currentSpace, today, session, people, profile, patchTask, removeTask, isPaused, markedToday } = useApp()
+  const { tasks, currentSpace, today, session, people, profile, patchTask, removeTask, isPaused, markedToday, snoozes } = useApp()
+  const { cancelSnooze } = useSnooze()
   const { t, language } = useI18n()
   const { complete, undo } = useCompletion()
   const { skip, undo: undoSkip } = useSkip()
@@ -81,8 +84,11 @@ export function TasksScreen() {
   // open - it is relevant for a bounded stretch of time, not just "sometime
   // today" - then late/due, then whatever is not due yet.
   function priorityTier(task: Task): number {
-    const status = withPause(classify(task, today), isPaused(task)).status
+    const info = withPause(classify(task, today), isPaused(task))
+    const status = info.status
     if (status === 'active') return 0
+    // Snoozed on purpose: not late, so it waits below what still needs doing.
+    if (activeSnooze(info, snoozes.get(task.id))) return 2
     // A skipped occurrence's due_date already moved to its real next date -
     // it ranks the same as any other not-due-yet task, not with late/due.
     // A task frozen for a vacation waits with them too.
@@ -119,7 +125,7 @@ export function TasksScreen() {
     completed.sort(compareByCompletion)
     return { openTasks: open, completedTasks: completed }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tasks, currentSpace, today, tick, isPaused, markedToday])
+  }, [tasks, currentSpace, today, tick, isPaused, markedToday, snoozes])
 
   const spaceTasks = useMemo(() => [...openTasks, ...completedTasks], [openTasks, completedTasks])
 
@@ -207,7 +213,11 @@ export function TasksScreen() {
   }
 
   function renderCard(task: Task) {
-    const status = withPause(classify(task, today), isPaused(task)).status
+    const info = withPause(classify(task, today), isPaused(task))
+    const status = info.status
+    // This person's own snooze still running: the card says "snoozed until",
+    // never "late".
+    const snoozedUntil = activeSnooze(info, snoozes.get(task.id)) ?? undefined
     return (
       <TaskCard
         key={task.id}
@@ -216,6 +226,8 @@ export function TasksScreen() {
         assignedName={assignedName(task)}
         completedBy={completedByLabel(task, people, session?.user.id ?? null, language)}
         markedToday={markedToday.has(task.id)}
+        snoozedUntil={snoozedUntil}
+        onCancelSnooze={snoozedUntil ? () => cancelSnooze(task) : undefined}
         onComplete={!task.is_done ? () => requestComplete(task) : undefined}
         onUndo={canUndo(task) ? () => undo(task) : undefined}
         onCancel={

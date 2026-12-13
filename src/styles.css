@@ -604,6 +604,8 @@ button { font: inherit; cursor: pointer; }
 .task-late { border-inline-start: 4px solid var(--late); }
 .task-due { border-inline-start: 4px solid var(--accent); }
 .task-paused { border-inline-start: 4px solid var(--away); }
+/* Snoozed on purpose: waiting, not late - a quiet stripe, never the red one. */
+.task-snoozed { border-inline-start: 4px solid var(--text-muted); }
 /* More than a due-today task: a time-limited window is relevant right now
    and closes for good soon, so the whole card is tinted, not just the
    leading stripe. */

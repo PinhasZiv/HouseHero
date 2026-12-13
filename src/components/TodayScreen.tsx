@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { CompletionChoice } from '../lib/api'
 import { classify, compareByCompletion, compareBySchedule, todayIn, withPause } from '../lib/taskDue'
+import { activeSnooze } from '../lib/snoozeStatus'
 import { personalPause, spacePause, type Pause } from '../lib/pauses'
 import { useApp } from '../state/AppState'
 import { useSnooze } from '../state/useSnooze'
@@ -114,9 +115,10 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
     let hiddenOthers = 0
 
     for (const task of tasks) {
-      const { status } = withPause(classify(task, today), isPaused(task))
+      const info = withPause(classify(task, today), isPaused(task))
+      const { status } = info
       const until = snoozes.get(task.id)
-      const stillSnoozed = (status === 'late' || status === 'due') && until && new Date(until) > new Date()
+      const stillSnoozed = activeSnooze(info, until) !== null
 
       // Marked today but dated earlier (a backdated completion): it was
       // handled today, so it belongs with today's - and stays undoable there.

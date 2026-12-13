@@ -83,12 +83,44 @@ test.describe('snoozing a reminder', () => {
     await expect(page.getByRole('heading', { name: 'מושהה' })).toBeVisible()
     const snoozedCard = page.locator('.task-card', { hasText: 'לשטוף כלים' })
     await expect(snoozedCard).toContainText('מושהה עד')
+    // Snoozed on purpose is not late: no "late by" badge, no red stripe.
+    await expect(snoozedCard.locator('.badge-late')).toHaveCount(0)
+    await expect(snoozedCard).not.toHaveClass(/task-late/)
     expect(db.snoozes.get('task-dishes')).toBeTruthy()
 
     // Cancelling brings it straight back to the overdue list.
     await snoozedCard.getByRole('button', { name: /ביטול ההשהיה/ }).click()
     await expect(page.getByText('באיחור')).toBeVisible()
     await expect(page.locator('.task-card', { hasText: 'לשטוף כלים' })).not.toContainText('מושהה עד')
+    expect(db.snoozes.has('task-dishes')).toBe(false)
+  })
+
+  test('a snoozed late task does not show as late on the Tasks screen either', async ({ page }) => {
+    const db = makeFakeDb({
+      tasks: [
+        baseTask({ id: 'task-dishes', title: 'לשטוף כלים', due_date: isoDaysFromToday(-1) }),
+        baseTask({ id: 'task-floor', title: 'לשטוף רצפה', due_date: isoDaysFromToday(-1) }),
+      ],
+    })
+    db.snoozes.set('task-dishes', new Date(Date.now() + 60 * 60 * 1000).toISOString())
+    await seed(page, db)
+
+    await page.goto('/?tab=tasks')
+
+    const snoozedCard = page.locator('.task-card', { hasText: 'לשטוף כלים' })
+    await expect(snoozedCard).toContainText('מושהה עד')
+    await expect(snoozedCard.locator('.badge-late')).toHaveCount(0)
+    await expect(snoozedCard).not.toHaveClass(/task-late/)
+
+    // The one nobody snoozed is still late, and comes first.
+    const lateCard = page.locator('.task-card', { hasText: 'לשטוף רצפה' })
+    await expect(lateCard.locator('.badge-late')).toBeVisible()
+    const titles = await page.locator('.task-card .task-name').allTextContents()
+    expect(titles.indexOf('לשטוף רצפה')).toBeLessThan(titles.indexOf('לשטוף כלים'))
+
+    // Cancelling the snooze here makes it late again.
+    await snoozedCard.getByRole('button', { name: /ביטול ההשהיה/ }).click()
+    await expect(snoozedCard.locator('.badge-late')).toBeVisible()
     expect(db.snoozes.has('task-dishes')).toBe(false)
   })
 
