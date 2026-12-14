@@ -20,6 +20,12 @@ export function days(count: number, language: Language): string {
 }
 
 /** "משימה אחת" / "2 משימות", or "1 task" / "2 tasks". */
+/** "צמח אחד" / "2 צמחים", or "1 plant" / "2 plants". */
+export function plantsWord(count: number, language: Language): string {
+  if (language === 'en') return count === 1 ? '1 plant' : `${count} plants`
+  return count === 1 ? 'צמח אחד' : `${count} צמחים`
+}
+
 export function tasksWord(count: number, language: Language): string {
   if (language === 'en') return count === 1 ? '1 task' : `${count} tasks`
   return count === 1 ? 'משימה אחת' : `${count} משימות`

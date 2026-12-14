@@ -180,3 +180,13 @@ export function DumbbellIcon({ size = 20 }: IconProps) {
     </svg>
   )
 }
+
+/** The plants tab: the same leaf as PlantShare's mark, drawn as a line icon. */
+export function LeafIcon({ size = 20 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M19 4C12 5 6.5 9.5 5.5 18C13 17 18 12 19 4Z" />
+      <path d="M17 6C13 9.5 9 13.5 5.5 18L3.5 20.5" />
+    </svg>
+  )
+}

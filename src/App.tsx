@@ -10,12 +10,14 @@ import { RewardsScreen } from './components/RewardsScreen'
 import { MoreScreen } from './components/MoreScreen'
 import { SpaceSetup } from './components/SpaceScreen'
 import { useWorkouts, WorkoutProvider } from './state/WorkoutState'
+import { PlantProvider, usePlants } from './state/plants/PlantState'
+import { PlantsScreen } from './components/plants/PlantsScreen'
 import { applyLanguageToDocument, useI18n } from './lib/i18n'
 import { useBackClose } from './lib/useDialog'
 import { readParam, stripParam } from './lib/urlParams'
-import { ChartIcon, DotsIcon, DumbbellIcon, GiftIcon, HouseMark, ListIcon, StarIcon, TodayIcon } from './components/Icons'
+import { ChartIcon, DotsIcon, DumbbellIcon, GiftIcon, HouseMark, LeafIcon, ListIcon, StarIcon, TodayIcon } from './components/Icons'
 
-type Tab = 'today' | 'tasks' | 'rewards' | 'stats' | 'workouts' | 'more'
+type Tab = 'today' | 'tasks' | 'plants' | 'rewards' | 'stats' | 'workouts' | 'more'
 
 // Stats is the heaviest screen and the one opened least, so it is not part
 // of the first download. It is fetched in the background right after start
@@ -47,6 +49,7 @@ const WorkoutScreen = lazy(() =>
 const TAB_ICONS: Record<Tab, (props: { size?: number }) => JSX.Element> = {
   today: TodayIcon,
   tasks: ListIcon,
+  plants: LeafIcon,
   rewards: GiftIcon,
   stats: ChartIcon,
   workouts: DumbbellIcon,
@@ -54,8 +57,9 @@ const TAB_ICONS: Record<Tab, (props: { size?: number }) => JSX.Element> = {
 }
 
 // The training tab is personal and opt-in: it is listed only for someone who
-// switched it on (More › Ski training).
-const TAB_ORDER: Tab[] = ['today', 'tasks', 'rewards', 'stats', 'workouts', 'more']
+// switched it on (More › Ski training). The plants tab shows only once plants
+// are live (lib/plants/flag.ts).
+const TAB_ORDER: Tab[] = ['today', 'tasks', 'plants', 'rewards', 'stats', 'workouts', 'more']
 
 /** A notification can open the app on a specific tab (a reward request lands
  *  on Rewards). */
@@ -79,7 +83,9 @@ export default function App() {
     <AppProvider>
       <ToastProvider>
         <WorkoutProvider>
-          <Shell />
+          <PlantProvider>
+            <Shell />
+          </PlantProvider>
         </WorkoutProvider>
       </ToastProvider>
     </AppProvider>
@@ -90,10 +96,14 @@ function Shell() {
   const { session, loading, error, stale, reload, spaces, currentSpace, setCurrentSpaceId, profile } = useApp()
   const { t } = useI18n()
   const workouts = useWorkouts()
+  const plants = usePlants()
   const [tab, setTab] = useState<Tab>(tabFromUrl)
-  const tabs = TAB_ORDER.filter((id) => id !== 'workouts' || workouts.enabled)
+  const tabs = TAB_ORDER.filter(
+    (id) => (id !== 'workouts' || workouts.enabled) && (id !== 'plants' || plants.enabled),
+  )
   // Switched off while open, or opened by a link before it was on.
-  const shown: Tab = tab === 'workouts' && !workouts.settings?.enabled ? 'today' : tab
+  const shown: Tab =
+    (tab === 'workouts' && !workouts.settings?.enabled) || (tab === 'plants' && !plants.enabled) ? 'today' : tab
   useEffect(() => stripParam('tab'), [])
   // Back from any other tab returns to Today; only from Today does it leave.
   useBackClose(() => setTab('today'), tab !== 'today')
@@ -188,6 +198,7 @@ function Shell() {
       <main className="app-body">
         {shown === 'today' && <TodayScreen onManageTasks={() => setTab('tasks')} />}
         {shown === 'tasks' && <TasksScreen />}
+        {shown === 'plants' && <PlantsScreen />}
         {shown === 'rewards' && <RewardsScreen />}
         {shown === 'stats' && (
           <Suspense fallback={<p className="muted screen">{t.common.loading}</p>}>
