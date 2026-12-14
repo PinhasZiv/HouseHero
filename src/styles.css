@@ -381,7 +381,8 @@ button { font: inherit; cursor: pointer; }
 /* Next week's bars are a forecast, so a lighter shade of the accent. */
 .report-days-outlook { margin-top: 10px; }
 .report-days-outlook .report-day-bar { background: var(--accent); opacity: 0.45; }
-.report-day-past .report-day-label { opacity: 0.5; }
+/* A day already gone: dim its empty track, not its label, which must keep full text contrast. */
+.report-day-past .report-day-track { opacity: 0.4; }
 .report-subtitle { margin: 14px 0 4px; font-size: 0.95rem; }
 
 /* More: a short list of rows, each opening its own screen. */
