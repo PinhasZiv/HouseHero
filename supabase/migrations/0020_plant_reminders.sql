@@ -57,7 +57,9 @@ revoke all on public.plant_reminder_control, public.plant_reminder_shadow,
 -- before every decision. The body is supabase/data/plantshare_import.sql's,
 -- word for word (plant_reminders.test.ts checks that), so it keeps the same
 -- guard: it refuses once HouseHero holds a plant or watering PlantShare does
--- not, which means the tab is already in use.
+-- not, which means the tab is already in use. Every delete carries
+-- "where true": called through the API, Supabase's safeupdate refuses a
+-- DELETE without a WHERE clause.
 create or replace function public.plants_resync_from_plantshare()
 returns void language plpgsql security definer set search_path = public as $$
 declare
@@ -78,7 +80,7 @@ begin
   -- 2. Space map: same set of members on both sides.
   create temp table if not exists plantshare_space_map (ps_space uuid primary key, hh_space uuid not null)
     on commit drop;
-  delete from plantshare_space_map;
+  delete from plantshare_space_map where true;
   insert into plantshare_space_map (ps_space, hh_space)
   select ps.id, hh.id
   from plantshare.spaces ps
@@ -96,10 +98,10 @@ begin
   end if;
 
   -- 3. Replace the copy.
-  delete from public.plant_snoozes;
-  delete from public.plant_notification_log;
-  delete from public.plant_waterings;
-  delete from public.plants;
+  delete from public.plant_snoozes where true;
+  delete from public.plant_notification_log where true;
+  delete from public.plant_waterings where true;
+  delete from public.plants where true;
 
   insert into public.plants (id, space_id, name, period_days, next_due_date,
     last_watered_date, last_watered_by, notes, created_by, created_at)
