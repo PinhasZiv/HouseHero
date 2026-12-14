@@ -5,7 +5,7 @@ import { useBackClose } from '../lib/useDialog'
 import { useApp } from '../state/AppState'
 import { SettingsScreen, type SettingsPart } from './SettingsScreen'
 import { SpaceScreen, type SpacePart } from './SpaceScreen'
-import { WorkoutSettingsForm } from './workouts/WorkoutSettingsForm'
+import { MovedToSkiHero } from './workouts/MovedToSkiHero'
 import { useWorkouts } from '../state/WorkoutState'
 import { usePlants } from '../state/plants/PlantState'
 import { PlantReminderSettings } from './plants/PlantReminderSettings'
@@ -50,7 +50,7 @@ export function MoreScreen() {
     invite: currentSpace?.invite_code,
     language: LANGUAGE_NAMES[language],
     account: profile?.email ?? undefined,
-    workouts: workouts.enabled ? t.more.workoutsOn : t.more.workoutsOff,
+    workouts: t.workouts.moved.row,
     plants: profile ? formatTime(profile.plant_reminder_hour ?? 19, profile.plant_reminder_minute ?? 0) : undefined,
   }
 
@@ -65,7 +65,7 @@ export function MoreScreen() {
           <h1>{titles[section]}</h1>
         </header>
         {section === 'workouts' ? (
-          <WorkoutSettingsForm />
+          <MovedToSkiHero />
         ) : section === 'plants' ? (
           <PlantReminderSettings />
         ) : isSpacePart ? (
@@ -101,7 +101,7 @@ export function MoreScreen() {
       <h2 className="menu-group-title">{t.more.personalTitle}</h2>
       <ul className="menu-list">
         {plants.enabled && row('plants')}
-        {row('workouts')}
+        {workouts.settings !== null && row('workouts')}
       </ul>
     </div>
   )

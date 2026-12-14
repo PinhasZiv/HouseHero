@@ -10,6 +10,7 @@ import { RewardsScreen } from './components/RewardsScreen'
 import { MoreScreen } from './components/MoreScreen'
 import { SpaceSetup } from './components/SpaceScreen'
 import { useWorkouts, WorkoutProvider } from './state/WorkoutState'
+import { MovedToSkiHero } from './components/workouts/MovedToSkiHero'
 import { PlantProvider, usePlants } from './state/plants/PlantState'
 import { PlantsScreen } from './components/plants/PlantsScreen'
 import { applyLanguageToDocument, useI18n } from './lib/i18n'
@@ -35,14 +36,6 @@ const StatsScreen = lazy(() => loadStats().then((module) => ({ default: module.S
 // The training screen carries the whole exercise library, and only the few
 // who switched it on ever open it - so it is fetched on first use, not with
 // everyone's first download.
-const WorkoutScreen = lazy(() =>
-  import('./components/workouts/WorkoutScreen')
-    .catch((cause: unknown) => {
-      window.__househeroRecover?.()
-      throw cause
-    })
-    .then((module) => ({ default: module.WorkoutScreen })),
-)
 
 // The icons are fixed, the labels are not, so only the labels are looked up
 // per render.
@@ -99,11 +92,11 @@ function Shell() {
   const plants = usePlants()
   const [tab, setTab] = useState<Tab>(tabFromUrl)
   const tabs = TAB_ORDER.filter(
-    (id) => (id !== 'workouts' || workouts.enabled) && (id !== 'plants' || plants.enabled),
+    (id) => (id !== 'workouts' || workouts.settings !== null) && (id !== 'plants' || plants.enabled),
   )
   // Switched off while open, or opened by a link before it was on.
   const shown: Tab =
-    (tab === 'workouts' && !workouts.settings?.enabled) || (tab === 'plants' && !plants.enabled) ? 'today' : tab
+    (tab === 'workouts' && workouts.settings === null) || (tab === 'plants' && !plants.enabled) ? 'today' : tab
   useEffect(() => stripParam('tab'), [])
   // Back from any other tab returns to Today; only from Today does it leave.
   useBackClose(() => setTab('today'), tab !== 'today')
@@ -205,10 +198,13 @@ function Shell() {
             <StatsScreen />
           </Suspense>
         )}
-        {shown === 'workouts' && workouts.settings && (
-          <Suspense fallback={<p className="muted screen">{t.common.loading}</p>}>
-            <WorkoutScreen settings={workouts.settings} />
-          </Suspense>
+        {shown === 'workouts' && (
+          <div className="screen fade-in">
+            <header className="screen-header">
+              <h1>{t.workouts.title}</h1>
+            </header>
+            <MovedToSkiHero />
+          </div>
         )}
         {shown === 'more' && <MoreScreen />}
       </main>
