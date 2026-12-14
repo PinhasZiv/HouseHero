@@ -359,6 +359,50 @@ test('an exercise opens its details, and a physio video link is kept for it', as
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
+test('an exercise\'s details show a looping drawing with its knee limit, and it can be paused', async ({ page }) => {
+  const db = makeFakeDb({ workoutSettings: settings() })
+  await seed(page, db)
+  await page.goto('/?tab=workouts')
+  await page.getByRole('button', { name: 'כל התוכנית' }).click()
+  const phase2 = page.locator('.workout-overview .workout-phase').nth(1)
+  await phase2.locator('summary', { hasText: 'אימון כוח A' }).click()
+  await phase2.getByRole('button', { name: 'פרטים על גובלט סקוואט לספסל' }).click()
+
+  const sheet = page.getByRole('dialog', { name: 'גובלט סקוואט לספסל' })
+  const drawing = sheet.getByRole('img', { name: 'איור מונפש של גובלט סקוואט לספסל. הברך מתכופפת עד 70 מעלות לכל היותר' })
+  await expect(drawing).toBeVisible()
+  await expect(drawing.locator('text')).toHaveText('70°')
+  await expect(sheet.getByText('הקו המקווקו מסמן כמה הברך יכולה להתכופף לכל היותר.')).toBeVisible()
+
+  // It moves...
+  const before = await drawing.innerHTML()
+  await expect.poll(() => drawing.innerHTML()).not.toBe(before)
+
+  // ...until it is paused, and then it holds still.
+  await sheet.getByRole('button', { name: 'עצירת האיור' }).click()
+  const paused = await drawing.innerHTML()
+  await page.waitForTimeout(400)
+  expect(await drawing.innerHTML()).toBe(paused)
+
+  await sheet.getByRole('button', { name: 'הפעלת האיור' }).click()
+  await expect.poll(() => drawing.innerHTML()).not.toBe(paused)
+})
+
+test('with reduced motion, the drawing starts paused at the end of the movement', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const db = makeFakeDb(balanceDay())
+  await seed(page, db)
+  await page.goto('/?tab=workouts')
+  await page.getByRole('button', { name: 'פרטים על כיפוף על כיסא עם כרית' }).click()
+  const sheet = page.getByRole('dialog', { name: 'כיפוף על כיסא עם כרית' })
+  const drawing = sheet.getByRole('img', { name: 'איור מונפש של כיפוף על כיסא עם כרית' })
+  await expect(drawing).toBeVisible()
+  await expect(sheet.getByRole('button', { name: 'הפעלת האיור' })).toBeVisible()
+  const still = await drawing.innerHTML()
+  await page.waitForTimeout(400)
+  expect(await drawing.innerHTML()).toBe(still)
+})
+
 test('an exercise with no demo video asks for a link of their own', async ({ page }) => {
   const db = makeFakeDb(balanceDay())
   await seed(page, db)
@@ -393,6 +437,8 @@ test('away from the gym, gym exercises switch to their home versions, and it is 
   const sheet = page.getByRole('dialog', { name: 'הליכה מהירה או צעידה במקום' })
   await expect(sheet.getByText('במקום: אופניים נייחים')).toBeVisible()
   await expect(sheet.getByRole('heading', { name: 'בחדר כושר' })).toBeVisible()
+  // The drawing shows the bike, so it is left out when the walk leads.
+  await expect(sheet.getByRole('img')).toHaveCount(0)
   await sheet.getByRole('button', { name: 'סגירה' }).click()
 
   // Ticking the home version logs the same exercise.
