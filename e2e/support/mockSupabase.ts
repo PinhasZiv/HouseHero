@@ -136,6 +136,45 @@ export interface FakeDb {
   selfRole?: 'owner' | 'member'
   /** Vacation mode - see 0013_pauses.sql. */
   pauses: FakePause[]
+  /** Personal workouts - see 0017_workouts.sql. Absent means never set up. */
+  workoutSettings?: FakeWorkoutSettings | null
+  workoutClimbs?: string[]
+  workoutSessions?: FakeWorkoutSession[]
+  workoutLogs?: FakeExerciseLog[]
+  workoutVideos?: Record<string, string>
+}
+
+export interface FakeWorkoutSettings {
+  user_id: string
+  enabled: boolean
+  program_start: string
+  goal_date: string
+  phase: number
+  phase_started_on: string
+  jumps_cleared: boolean
+  reminder_hour: number | null
+  reminder_minute: number
+  training_days: number[]
+}
+
+export interface FakeWorkoutSession {
+  id: string
+  session_on: string
+  session_kind: 'A' | 'B' | 'C' | 'D'
+  phase: number
+  status: 'done' | 'partial' | 'skipped'
+  pain: number | null
+  new_swelling: boolean | null
+  gave_way: boolean | null
+  note: string | null
+}
+
+export interface FakeExerciseLog {
+  session_id: string
+  exercise_id: string
+  sets_done: number
+  load_kg: number | null
+  reps_in_reserve: number | null
 }
 
 export interface FakePause {
@@ -727,6 +766,84 @@ export async function installSupabaseMock(page: Page, db: FakeDb): Promise<void>
     if (table === 'push_subscriptions') return json(route, [])
 
     if (table === 'pauses' && method === 'GET') return json(route, db.pauses)
+
+    if (table === 'workout_settings') {
+      if (method === 'GET') return json(route, db.workoutSettings ? [db.workoutSettings] : [])
+      if (method === 'POST') {
+        const body = request.postDataJSON() as FakeWorkoutSettings & { updated_at?: string }
+        const { updated_at: _ignored, ...row } = body
+        db.workoutSettings = { ...(db.workoutSettings ?? {}), ...row }
+        return json(route, wantsSingle ? db.workoutSettings : [db.workoutSettings], 201)
+      }
+    }
+
+    if (table === 'workout_climbs') {
+      db.workoutClimbs ??= []
+      if (method === 'GET') {
+        const from = (url.searchParams.get('climbed_on') ?? '').replace(/^gte\./, '')
+        const rows = db.workoutClimbs.map((climbed_on) => ({ climbed_on }))
+        return json(route, from ? rows.filter((row) => row.climbed_on >= from) : rows)
+      }
+      if (method === 'POST') {
+        const body = request.postDataJSON() as { climbed_on: string }
+        if (!db.workoutClimbs.includes(body.climbed_on)) db.workoutClimbs.push(body.climbed_on)
+        return json(route, [], 201)
+      }
+      if (method === 'DELETE') {
+        const date = eqValue(url, 'climbed_on')
+        db.workoutClimbs = db.workoutClimbs.filter((d) => d !== date)
+        return json(route, [])
+      }
+    }
+
+    if (table === 'workout_sessions') {
+      db.workoutSessions ??= []
+      if (method === 'GET') {
+        const date = eqValue(url, 'session_on')
+        return json(route, db.workoutSessions.filter((row) => !date || row.session_on === date))
+      }
+      if (method === 'POST') {
+        const body = request.postDataJSON() as Omit<FakeWorkoutSession, 'id'> & { user_id?: string }
+        const { user_id: _owner, ...fields } = body
+        const existing = db.workoutSessions.find((row) => row.session_on === fields.session_on)
+        const row: FakeWorkoutSession = { id: existing?.id ?? `ws-${db.workoutSessions.length + 1}`, ...fields }
+        db.workoutSessions = [...db.workoutSessions.filter((r) => r.session_on !== row.session_on), row]
+        return json(route, wantsSingle ? row : [row], 201)
+      }
+    }
+
+    if (table === 'workout_exercise_logs') {
+      db.workoutLogs ??= []
+      if (method === 'GET') {
+        const sessionId = eqValue(url, 'session_id')
+        return json(route, db.workoutLogs.filter((row) => row.session_id === sessionId))
+      }
+      if (method === 'DELETE') {
+        const sessionId = eqValue(url, 'session_id')
+        db.workoutLogs = db.workoutLogs.filter((row) => row.session_id !== sessionId)
+        return json(route, [])
+      }
+      if (method === 'POST') {
+        const body = request.postDataJSON() as (FakeExerciseLog & { user_id?: string })[]
+        for (const { user_id: _owner, ...row } of Array.isArray(body) ? body : [body]) db.workoutLogs.push(row)
+        return json(route, [], 201)
+      }
+    }
+
+    if (table === 'workout_video_links') {
+      db.workoutVideos ??= {}
+      if (method === 'GET') return json(route, Object.entries(db.workoutVideos).map(([exercise_id, url]) => ({ exercise_id, url })))
+      if (method === 'POST') {
+        const body = request.postDataJSON() as { exercise_id: string; url: string }
+        db.workoutVideos[body.exercise_id] = body.url
+        return json(route, [], 201)
+      }
+      if (method === 'DELETE') {
+        const exerciseId = eqValue(url, 'exercise_id')
+        if (exerciseId) delete db.workoutVideos[exerciseId]
+        return json(route, [])
+      }
+    }
 
     return json(route, { message: `unmocked request: ${method} ${url.pathname}${url.search}` }, 404)
   })

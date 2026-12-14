@@ -1,0 +1,151 @@
+// What one day of the ski-prep program asks for, and the small rules the
+// workout screens apply - kept out of the components so they can be tested
+// without a browser.
+
+import { addDays } from '../taskDue'
+import { FLEXION, WARM_UP, sessionPlan, type Localized, type Prescription } from './program'
+import { WEEK_SHAPES, planWeek, type Phase, type SessionKind } from './schedule'
+
+/** A row of workout_settings (0017_workouts.sql). */
+export interface WorkoutSettings {
+  user_id: string
+  enabled: boolean
+  program_start: string
+  goal_date: string
+  phase: Phase
+  phase_started_on: string
+  jumps_cleared: boolean
+  reminder_hour: number | null
+  reminder_minute: number
+  training_days: number[]
+}
+
+export type WorkoutStatus = 'done' | 'partial' | 'skipped'
+
+/** A row of workout_sessions. */
+export interface WorkoutSession {
+  id: string
+  session_on: string
+  session_kind: SessionKind
+  phase: Phase
+  status: WorkoutStatus
+  pain: number | null
+  new_swelling: boolean | null
+  gave_way: boolean | null
+  note: string | null
+}
+
+/** A row of workout_exercise_logs, without the ids the server fills in. */
+export interface ExerciseLog {
+  exercise_id: string
+  sets_done: number
+  load_kg: number | null
+  reps_in_reserve: number | null
+}
+
+export type WorkoutSection = 'warmUp' | 'flexion' | 'main'
+
+export interface WorkoutItem {
+  section: WorkoutSection
+  prescription: Prescription
+}
+
+export interface DayWorkout {
+  date: string
+  /** null is a rest day. */
+  kind: SessionKind | null
+  climbing: boolean
+  items: WorkoutItem[]
+  note?: Localized
+}
+
+/** Where the program stands on `today`: not begun, running, or over. */
+export function programState(settings: Pick<WorkoutSettings, 'program_start' | 'goal_date'>, today: string): 'before' | 'active' | 'after' {
+  if (today < settings.program_start) return 'before'
+  if (today >= settings.goal_date) return 'after'
+  return 'active'
+}
+
+/**
+ * The session for `date`, with every exercise in the order it is done:
+ * warm-up, flexion work, then the session's own list. A rest day, or a day
+ * outside the program, has no items.
+ */
+export function workoutFor(settings: WorkoutSettings, climbDates: readonly string[], date: string): DayWorkout {
+  const climbing = climbDates.includes(date)
+  if (programState(settings, date) !== 'active') return { date, kind: null, climbing, items: [] }
+
+  const week = planWeek({
+    date,
+    shape: WEEK_SHAPES[settings.phase],
+    trainingDays: settings.training_days,
+    climbDates,
+  })
+  const kind = week.days.find((day) => day.date === date)?.session ?? null
+  const plan = kind ? sessionPlan(settings.phase, kind, settings.jumps_cleared) : null
+  if (!kind || !plan) return { date, kind: null, climbing, items: [] }
+
+  const items: WorkoutItem[] = [
+    ...WARM_UP.map((prescription) => ({ section: 'warmUp' as const, prescription })),
+    ...FLEXION.map((prescription) => ({ section: 'flexion' as const, prescription })),
+    ...plan.main.map((prescription) => ({ section: 'main' as const, prescription })),
+  ]
+  return { date, kind, climbing, items, note: plan.note }
+}
+
+/** The next day after `today`, within two weeks, that has a session. */
+export function nextWorkout(settings: WorkoutSettings, climbDates: readonly string[], today: string): DayWorkout | null {
+  for (let i = 1; i <= 14; i += 1) {
+    const day = workoutFor(settings, climbDates, addDays(today, i))
+    if (day.kind) return day
+  }
+  return null
+}
+
+/** How many sets a dose asks for: "3 × 10" is 3; a time or a count is 1. */
+export function setsOf(dose: Localized): number {
+  const match = /^(\d+)\s*×/.exec(dose.en.trim())
+  return match ? Number(match[1]) : 1
+}
+
+/**
+ * What finishing a session records. Everything ticked is a full session;
+ * anything less is partial. Ticking nothing is not a finish - that is a skip.
+ */
+export function finishStatus(ticked: number, total: number): Exclude<WorkoutStatus, 'skipped'> | null {
+  if (ticked <= 0 || total <= 0) return null
+  return ticked >= total ? 'done' : 'partial'
+}
+
+/** The log rows for the ticked exercises: all of each one's sets. */
+export function logsFor(items: readonly WorkoutItem[], ticked: ReadonlySet<string>): ExerciseLog[] {
+  return items
+    .filter((item) => ticked.has(item.prescription.exercise))
+    .map((item) => ({
+      exercise_id: item.prescription.exercise,
+      sets_done: setsOf(item.prescription.dose),
+      load_kg: null,
+      reps_in_reserve: null,
+    }))
+}
+
+export type SettingsProblem = 'goalMissing' | 'goalBeforeStart' | 'noDays' | null
+
+/** Why a settings form cannot be saved yet, or null when it can. */
+export function settingsProblem(input: { program_start: string; goal_date: string; training_days: readonly number[] }): SettingsProblem {
+  if (!input.goal_date) return 'goalMissing'
+  if (!input.program_start || input.goal_date <= input.program_start) return 'goalBeforeStart'
+  if (input.training_days.length === 0) return 'noDays'
+  return null
+}
+
+/** A link the video column accepts (see workout_video_links in 0017). */
+export function isVideoUrl(value: string): boolean {
+  const text = value.trim()
+  if (!text.startsWith('https://') || text.length > 1000) return false
+  try {
+    return new URL(text).protocol === 'https:'
+  } catch {
+    return false
+  }
+}

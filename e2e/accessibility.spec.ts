@@ -121,7 +121,7 @@ for (const scheme of ['light', 'dark'] as const) {
       })
     }
 
-    for (const row of ['המרחב והחברים', 'חופשה', 'הזמנת אנשים', 'התראות', 'שפה', 'חשבון']) {
+    for (const row of ['המרחב והחברים', 'חופשה', 'הזמנת אנשים', 'התראות', 'שפה', 'חשבון', 'אימון לסקי']) {
       test(`More › ${row} passes WCAG 2.2 AA and has thumb-sized controls`, async ({ page }) => {
         await open(page, '/?tab=more')
         await page.getByRole('button', { name: row }).click()
@@ -166,6 +166,47 @@ for (const scheme of ['light', 'dark'] as const) {
       await open(page, '/?tab=tasks')
       await page.locator('.fab').click()
       await expect(page.locator('.sheet')).toBeVisible()
+      await page.waitForTimeout(300)
+      expect(await axeViolations(page)).toEqual([])
+      expect(await smallTargets(page)).toEqual([])
+    })
+
+    // The training tab, on a climbing day so the session is the same whatever
+    // the weekday, with a logged check-in that shows the warning card.
+    const training = () => {
+      const db = household()
+      db.workoutSettings = {
+        user_id: FAKE_USER_ID, enabled: true, program_start: appToday(), goal_date: shift(60), phase: 1,
+        phase_started_on: appToday(), jumps_cleared: false, reminder_hour: null, reminder_minute: 0,
+        training_days: [0, 1, 2, 3, 4, 5, 6],
+      }
+      db.workoutClimbs = [appToday()]
+      db.workoutSessions = [
+        { id: 'ws-1', session_on: appToday(), session_kind: 'D', phase: 1, status: 'partial', pain: 5, new_swelling: false, gave_way: false, note: null },
+      ]
+      db.workoutLogs = [{ session_id: 'ws-1', exercise_id: 'bike_warmup', sets_done: 1, load_kg: null, reps_in_reserve: null }]
+      return db
+    }
+
+    test('the training screen passes WCAG 2.2 AA and has thumb-sized controls', async ({ page }) => {
+      await open(page, '/?tab=workouts', training())
+      await expect(page.locator('.workout-item').first()).toBeVisible()
+      await page.waitForTimeout(300)
+      expect(await axeViolations(page)).toEqual([])
+      expect(await smallTargets(page)).toEqual([])
+    })
+
+    test('the exercise details and the knee check pass WCAG 2.2 AA and have thumb-sized controls', async ({ page }) => {
+      await open(page, '/?tab=workouts', training())
+      await page.locator('.workout-info').first().click()
+      await expect(page.locator('.exercise-sheet')).toBeVisible()
+      await page.waitForTimeout(300)
+      expect(await axeViolations(page)).toEqual([])
+      expect(await smallTargets(page)).toEqual([])
+      await page.keyboard.press('Escape')
+
+      await page.getByRole('button', { name: 'סיום ובדיקת ברך' }).click()
+      await expect(page.getByRole('dialog')).toBeVisible()
       await page.waitForTimeout(300)
       expect(await axeViolations(page)).toEqual([])
       expect(await smallTargets(page)).toEqual([])
