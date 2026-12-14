@@ -90,7 +90,9 @@ test('the More row says the program moved and opens the same pointer, with no se
 test('the pointer reads in English too', async ({ page }) => {
   await seedSession(page)
   await page.addInitScript(() => window.localStorage.setItem('househero.language', 'en'))
-  await installSupabaseMock(page, { ...makeFakeDb(), workoutSettings: settings() })
+  // The profile's own language wins over the stored one, so the profile is English too.
+  const db = makeFakeDb()
+  await installSupabaseMock(page, { ...db, profile: { ...db.profile, language: 'en' }, workoutSettings: settings() })
   await page.goto('/?tab=workouts')
   await expect(page.getByRole('heading', { name: 'Workouts moved to SkiHero' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Open SkiHero' })).toHaveAttribute('href', SKIHERO_URL)

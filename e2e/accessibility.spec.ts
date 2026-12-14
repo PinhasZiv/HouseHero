@@ -148,7 +148,7 @@ for (const scheme of ['light', 'dark'] as const) {
       })
     }
 
-    for (const row of ['המרחב והחברים', 'חופשה', 'הזמנת אנשים', 'התראות', 'שפה', 'חשבון', 'אימון לסקי']) {
+    for (const row of ['המרחב והחברים', 'חופשה', 'הזמנת אנשים', 'התראות', 'שפה', 'חשבון']) {
       test(`More › ${row} passes WCAG 2.2 AA and has thumb-sized controls`, async ({ page }) => {
         await open(page, '/?tab=more')
         await page.getByRole('button', { name: row }).click()
@@ -199,14 +199,30 @@ for (const scheme of ['light', 'dark'] as const) {
     })
 
     // The training tab now only points to SkiHero, where the program moved.
-    test('the moved-to-SkiHero screen passes WCAG 2.2 AA and has thumb-sized controls', async ({ page }) => {
+    function withWorkoutSettings() {
       const db = household()
       db.workoutSettings = {
         user_id: FAKE_USER_ID, enabled: true, program_start: appToday(), goal_date: shift(60), phase: 1,
         phase_started_on: appToday(), jumps_cleared: false, reminder_hour: null, reminder_minute: 0,
         training_days: [0, 1, 2, 3, 4, 5, 6],
       }
-      await open(page, '/?tab=workouts', db)
+      return db
+    }
+
+    test('the moved-to-SkiHero screen passes WCAG 2.2 AA and has thumb-sized controls', async ({ page }) => {
+      await open(page, '/?tab=workouts', withWorkoutSettings())
+      await expect(page.locator('.moved-to-skihero')).toBeVisible()
+      await page.waitForTimeout(300)
+      expect(await axeViolations(page)).toEqual([])
+      expect(await smallTargets(page)).toEqual([])
+    })
+
+    // The More row shows only for someone who had a training program, and
+    // opens the same pointer to SkiHero.
+    test('More › אימון לסקי (moved to SkiHero) passes WCAG 2.2 AA and has thumb-sized controls', async ({ page }) => {
+      await open(page, '/?tab=more', withWorkoutSettings())
+      await page.getByRole('button', { name: 'אימון לסקי' }).click()
+      await expect(page.getByRole('heading', { level: 1, name: 'אימון לסקי' })).toBeVisible()
       await expect(page.locator('.moved-to-skihero')).toBeVisible()
       await page.waitForTimeout(300)
       expect(await axeViolations(page)).toEqual([])
