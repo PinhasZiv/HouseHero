@@ -5,7 +5,7 @@ import { FunctionsHttpError } from '@supabase/supabase-js'
 import { FunctionsClient } from '@supabase/functions-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setLanguage } from './i18n'
-import { sendTestNotification, shouldAutoRestorePush, signOut } from './push'
+import { restoreAction, restorePushIfGranted, sendTestNotification, signOut, testFoundGoneSubscription } from './push'
 import { supabase } from './supabase'
 
 // send-test returns a non-2xx status for every failure case (not
@@ -107,26 +107,169 @@ describe('sendTestNotification', () => {
   })
 })
 
-// A device can wipe the push subscription (and, potentially, the sign-in
-// session with it) while leaving the OS-level Notification permission grant
-// untouched, since Chrome stores that separately from site data. Silently
-// re-subscribing is only safe when permission was already decided - never
-// while it's still 'default', since requestPermission() would then pop the
-// native prompt with no one having asked for it.
-describe('shouldAutoRestorePush', () => {
-  it('restores when permission is granted but the subscription was lost', () => {
-    expect(shouldAutoRestorePush('granted', 'prompt')).toBe(true)
-    expect(shouldAutoRestorePush('granted', 'unsupported')).toBe(true)
-    expect(shouldAutoRestorePush('granted', 'unconfigured')).toBe(true)
+// What the app does with this device's subscription when it opens. The case
+// that once lost a training reminder: the push service stopped accepting the
+// subscription, the server deleted it, and the browser kept the dead one - so
+// the app said notifications were on and nothing ever arrived.
+describe('restoreAction', () => {
+  it('subscribes when permission is granted but the browser lost its subscription', () => {
+    expect(restoreAction('granted', false, null)).toBe('subscribe')
   })
 
-  it('does nothing when already subscribed', () => {
-    expect(shouldAutoRestorePush('granted', 'subscribed')).toBe(false)
+  it('replaces a subscription the server no longer has on record', () => {
+    expect(restoreAction('granted', true, false)).toBe('resubscribe')
   })
 
-  it('never silently restores without an already-granted permission', () => {
-    expect(shouldAutoRestorePush('default', 'prompt')).toBe(false)
-    expect(shouldAutoRestorePush('denied', 'denied')).toBe(false)
+  it('leaves a subscription that is on record alone', () => {
+    expect(restoreAction('granted', true, true)).toBe('none')
+  })
+
+  it('leaves it alone when the record could not be checked (offline)', () => {
+    expect(restoreAction('granted', true, null)).toBe('none')
+  })
+
+  it('never acts silently without an already-granted permission', () => {
+    expect(restoreAction('default', false, null)).toBe('none')
+    expect(restoreAction('denied', true, false)).toBe('none')
+  })
+})
+
+describe('testFoundGoneSubscription', () => {
+  it('is true when the push service answered 404 or 410 for a device', () => {
+    expect(testFoundGoneSubscription({ ok: false, results: [{ status: 410, ok: false }] })).toBe(true)
+    expect(testFoundGoneSubscription({ ok: false, results: [{ status: 404, ok: false }] })).toBe(true)
+  })
+
+  it('is false for any other rejection, or no results at all', () => {
+    expect(testFoundGoneSubscription({ ok: false, results: [{ status: 403, ok: false }] })).toBe(false)
+    expect(testFoundGoneSubscription({ ok: false })).toBe(false)
+    expect(testFoundGoneSubscription(null)).toBe(false)
+  })
+})
+
+/** A phone with push support, permission granted and one subscription in the browser. */
+function stubSubscribedDevice(endpoint: string) {
+  const state = { endpoint, unsubscribed: [] as string[], subscribedCount: 0 }
+  const current = () =>
+    state.endpoint
+      ? {
+          endpoint: state.endpoint,
+          toJSON: () => ({ keys: { p256dh: 'p', auth: 'a' } }),
+          unsubscribe: async () => {
+            state.unsubscribed.push(state.endpoint)
+            state.endpoint = ''
+            return true
+          },
+        }
+      : null
+  const registration = {
+    pushManager: {
+      getSubscription: async () => current(),
+      subscribe: async () => {
+        state.subscribedCount += 1
+        state.endpoint = `https://push.example/fresh-${state.subscribedCount}`
+        return current()
+      },
+    },
+  }
+  const notification = Object.assign(class {}, {
+    permission: 'granted',
+    requestPermission: async () => 'granted',
+  })
+  vi.stubGlobal('Notification', notification)
+  vi.stubGlobal('window', { PushManager: class {}, Notification: notification })
+  vi.stubGlobal('navigator', {
+    userAgent: 'test',
+    serviceWorker: { getRegistration: async () => registration, register: async () => registration, ready: Promise.resolve(registration) },
+  })
+  return state
+}
+
+function stubRecord(onRecord: boolean) {
+  vi.spyOn(supabase, 'from').mockReturnValue({
+    select: () => ({ eq: () => ({ limit: async () => ({ data: onRecord ? [{ id: 'x' }] : [], error: null }) }) }),
+  } as never)
+}
+
+describe('restorePushIfGranted', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('replaces a dead subscription the server dropped, and stores the fresh one', async () => {
+    const device = stubSubscribedDevice('https://push.example/dead')
+    stubRecord(false)
+    const rpc = vi.spyOn(supabase, 'rpc').mockResolvedValue({ error: null } as never)
+
+    await restorePushIfGranted()
+
+    expect(device.unsubscribed).toEqual(['https://push.example/dead'])
+    expect(rpc).toHaveBeenCalledWith('claim_push_subscription', expect.objectContaining({ p_endpoint: 'https://push.example/fresh-1' }))
+  })
+
+  it('leaves a subscription that is still on record untouched', async () => {
+    const device = stubSubscribedDevice('https://push.example/live')
+    stubRecord(true)
+    const rpc = vi.spyOn(supabase, 'rpc').mockResolvedValue({ error: null } as never)
+
+    await restorePushIfGranted()
+
+    expect(device.unsubscribed).toEqual([])
+    expect(rpc).not.toHaveBeenCalled()
+  })
+})
+
+describe('sendTestNotification with a dead subscription', () => {
+  beforeEach(() => {
+    setLanguage('he', { remember: false })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('replaces the subscription and sends the test again when the push service says it is gone', async () => {
+    const device = stubSubscribedDevice('https://push.example/dead')
+    vi.spyOn(supabase, 'rpc').mockResolvedValue({ error: null } as never)
+    const invoke = vi
+      .spyOn(FunctionsClient.prototype, 'invoke')
+      .mockResolvedValueOnce({ data: { ok: false, delivered: 0, devices: 1, results: [{ status: 410, ok: false }] }, error: null } as never)
+      .mockResolvedValueOnce({ data: { ok: true, delivered: 1, devices: 1, results: [{ status: 201, ok: true }] }, error: null } as never)
+
+    const result = await sendTestNotification()
+
+    expect(device.unsubscribed).toEqual(['https://push.example/dead'])
+    expect(invoke).toHaveBeenCalledTimes(2)
+    expect(result).toEqual({ ok: true, message: 'נשלחה ל-1 מתוך 1 מכשיר.' })
+  })
+
+  it('tries only once more, then reports the rejection', async () => {
+    stubSubscribedDevice('https://push.example/dead')
+    vi.spyOn(supabase, 'rpc').mockResolvedValue({ error: null } as never)
+    const gone = { data: { ok: false, delivered: 0, devices: 1, results: [{ status: 410, ok: false }] }, error: null }
+    const invoke = vi.spyOn(FunctionsClient.prototype, 'invoke').mockResolvedValue(gone as never)
+
+    const result = await sendTestNotification()
+
+    expect(invoke).toHaveBeenCalledTimes(2)
+    expect(result.ok).toBe(false)
+    expect(result.message).toContain('דחה')
+  })
+
+  it('does not touch the subscription for a rejection that is not "gone"', async () => {
+    const device = stubSubscribedDevice('https://push.example/live')
+    const invoke = vi.spyOn(FunctionsClient.prototype, 'invoke').mockResolvedValue({
+      data: { ok: false, delivered: 0, devices: 1, results: [{ status: 403, ok: false }] },
+      error: null,
+    } as never)
+
+    const result = await sendTestNotification()
+
+    expect(invoke).toHaveBeenCalledTimes(1)
+    expect(device.unsubscribed).toEqual([])
+    expect(result.ok).toBe(false)
   })
 })
 
