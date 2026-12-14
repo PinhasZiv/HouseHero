@@ -1,0 +1,157 @@
+import { describe, expect, it } from 'vitest'
+import { PROGRAM } from './program'
+import type { Phase, SessionKind } from './schedule'
+import {
+  finishStatus,
+  isVideoUrl,
+  logsFor,
+  nextWorkout,
+  programState,
+  setsOf,
+  settingsProblem,
+  workoutFor,
+  type WorkoutSettings,
+} from './today'
+
+// 2026-12-13 is a Sunday.
+const settings = (overrides: Partial<WorkoutSettings> = {}): WorkoutSettings => ({
+  user_id: 'u1',
+  enabled: true,
+  program_start: '2026-12-13',
+  goal_date: '2027-02-28',
+  phase: 1,
+  phase_started_on: '2026-12-13',
+  jumps_cleared: false,
+  reminder_hour: null,
+  reminder_minute: 0,
+  training_days: [0, 1, 2, 3, 4],
+  ...overrides,
+})
+
+describe('workoutFor', () => {
+  it('gives strength on Sunday, with warm-up and flexion work first', () => {
+    const day = workoutFor(settings(), [], '2026-12-13')
+    expect(day.kind).toBe('A')
+    expect(day.items.slice(0, 4).map((item) => item.section)).toEqual(['warmUp', 'warmUp', 'flexion', 'flexion'])
+    expect(day.items[0].prescription.exercise).toBe('bike_warmup')
+    expect(day.items.at(-1)?.section).toBe('main')
+  })
+
+  it('gives balance on Monday and a rest day on Friday', () => {
+    expect(workoutFor(settings(), [], '2026-12-14').kind).toBe('D')
+    const friday = workoutFor(settings(), [], '2026-12-18')
+    expect(friday.kind).toBeNull()
+    expect(friday.items).toEqual([])
+  })
+
+  it('turns a strength day with a climb into a balance day', () => {
+    const day = workoutFor(settings(), ['2026-12-15'], '2026-12-15')
+    expect(day.climbing).toBe(true)
+    expect(day.kind).toBe('D')
+  })
+
+  it('has nothing before the program starts or from the flight on', () => {
+    expect(workoutFor(settings(), [], '2026-12-12').kind).toBeNull()
+    expect(workoutFor(settings(), [], '2027-02-28').kind).toBeNull()
+  })
+
+  it('never lists one exercise twice in a session - the log is keyed by exercise', () => {
+    const phases: Phase[] = [1, 2, 3, 4, 5]
+    const kinds: SessionKind[] = ['A', 'B', 'C', 'D']
+    let checked = 0
+    for (const phase of phases) {
+      for (const kind of kinds) {
+        if (!PROGRAM[phase][kind]) continue
+        for (const jumps_cleared of [false, true]) {
+          // Find a day in a week that gets this kind: the default week is A D B D C.
+          const date = { A: '2027-01-17', D: '2027-01-18', B: '2027-01-19', C: '2027-01-21' }[kind]
+          const day = workoutFor(settings({ phase, jumps_cleared }), [], date)
+          if (day.kind !== kind) continue
+          const ids = day.items.map((item) => item.prescription.exercise)
+          expect(new Set(ids).size, `phase ${phase} ${kind}`).toBe(ids.length)
+          checked += 1
+        }
+      }
+    }
+    // Four sessions in phases 1-4 and two in phase 5, each with and without clearance.
+    expect(checked).toBe(36)
+  })
+})
+
+describe('nextWorkout', () => {
+  it('finds Sunday after a Friday rest day', () => {
+    expect(nextWorkout(settings(), [], '2026-12-18')?.date).toBe('2026-12-20')
+  })
+
+  it('finds the first day when the program has not started', () => {
+    expect(nextWorkout(settings({ program_start: '2026-12-20', phase_started_on: '2026-12-20' }), [], '2026-12-15')?.date).toBe('2026-12-20')
+  })
+
+  it('finds nothing after the flight', () => {
+    expect(nextWorkout(settings(), [], '2027-02-28')).toBeNull()
+  })
+})
+
+describe('programState', () => {
+  it('is before, active, then after', () => {
+    expect(programState(settings(), '2026-12-12')).toBe('before')
+    expect(programState(settings(), '2026-12-13')).toBe('active')
+    expect(programState(settings(), '2027-02-27')).toBe('active')
+    expect(programState(settings(), '2027-02-28')).toBe('after')
+  })
+})
+
+describe('setsOf', () => {
+  it('reads the sets from "sets × reps" and counts anything else as one', () => {
+    expect(setsOf({ he: '3 × 10', en: '3 × 10' })).toBe(3)
+    expect(setsOf({ he: '2 × 10, החזקה 5 שנ׳', en: '2 × 10, 5 s hold' })).toBe(2)
+    expect(setsOf({ he: '6 דק׳', en: '6 min' })).toBe(1)
+    expect(setsOf({ he: '10 לכל כיוון', en: '10 each way' })).toBe(1)
+  })
+})
+
+describe('finishing a session', () => {
+  it('is done when everything is ticked and partial otherwise', () => {
+    expect(finishStatus(11, 11)).toBe('done')
+    expect(finishStatus(4, 11)).toBe('partial')
+  })
+
+  it('cannot finish with nothing ticked', () => {
+    expect(finishStatus(0, 11)).toBeNull()
+    expect(finishStatus(0, 0)).toBeNull()
+  })
+
+  it('logs only the ticked exercises, with all their sets', () => {
+    const day = workoutFor(settings(), [], '2026-12-13')
+    const logs = logsFor(day.items, new Set(['bike_warmup', 'wall_tke']))
+    expect(logs).toEqual([
+      { exercise_id: 'bike_warmup', sets_done: 1, load_kg: null, reps_in_reserve: null },
+      { exercise_id: 'wall_tke', sets_done: 3, load_kg: null, reps_in_reserve: null },
+    ])
+  })
+})
+
+describe('settingsProblem', () => {
+  const ok = { program_start: '2026-12-14', goal_date: '2027-02-28', training_days: [0, 1, 2, 3, 4] }
+
+  it('accepts a complete form', () => {
+    expect(settingsProblem(ok)).toBeNull()
+  })
+
+  it('needs a flight date after the start, and at least one day', () => {
+    expect(settingsProblem({ ...ok, goal_date: '' })).toBe('goalMissing')
+    expect(settingsProblem({ ...ok, goal_date: '2026-12-14' })).toBe('goalBeforeStart')
+    expect(settingsProblem({ ...ok, training_days: [] })).toBe('noDays')
+  })
+})
+
+describe('isVideoUrl', () => {
+  it('takes https links only, as the database does', () => {
+    expect(isVideoUrl('https://drive.google.com/file/d/abc/view')).toBe(true)
+    expect(isVideoUrl('  https://example.com/v  ')).toBe(true)
+    expect(isVideoUrl('http://example.com/v')).toBe(false)
+    expect(isVideoUrl('javascript:alert(1)')).toBe(false)
+    expect(isVideoUrl('https://')).toBe(false)
+    expect(isVideoUrl(`https://example.com/${'a'.repeat(1000)}`)).toBe(false)
+  })
+})

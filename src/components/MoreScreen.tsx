@@ -5,8 +5,10 @@ import { useBackClose } from '../lib/useDialog'
 import { useApp } from '../state/AppState'
 import { SettingsScreen, type SettingsPart } from './SettingsScreen'
 import { SpaceScreen, type SpacePart } from './SpaceScreen'
+import { WorkoutSettingsForm } from './workouts/WorkoutSettingsForm'
+import { useWorkouts } from '../state/WorkoutState'
 
-type Section = SpacePart | SettingsPart
+type Section = SpacePart | SettingsPart | 'workouts'
 
 const SPACE_PARTS: SpacePart[] = ['space', 'vacation', 'invite']
 const SETTINGS_PARTS: SettingsPart[] = ['notifications', 'language', 'account']
@@ -19,6 +21,7 @@ const SETTINGS_PARTS: SettingsPart[] = ['notifications', 'language', 'account']
 export function MoreScreen() {
   const { t, language } = useI18n()
   const { currentSpace, pauses, session, profile } = useApp()
+  const workouts = useWorkouts()
   const [section, setSection] = useState<Section | null>(null)
   useBackClose(() => setSection(null), section !== null)
 
@@ -34,6 +37,7 @@ export function MoreScreen() {
     notifications: t.settings.notifications,
     language: t.settings.language,
     account: t.settings.account,
+    workouts: t.more.workoutsRow,
   }
   const details: Partial<Record<Section, string>> = {
     space: currentSpace?.name,
@@ -41,6 +45,7 @@ export function MoreScreen() {
     invite: currentSpace?.invite_code,
     language: LANGUAGE_NAMES[language],
     account: profile?.email ?? undefined,
+    workouts: workouts.enabled ? t.more.workoutsOn : t.more.workoutsOff,
   }
 
   if (section) {
@@ -53,7 +58,13 @@ export function MoreScreen() {
           </button>
           <h1>{titles[section]}</h1>
         </header>
-        {isSpacePart ? <SpaceScreen part={section as SpacePart} /> : <SettingsScreen part={section as SettingsPart} />}
+        {section === 'workouts' ? (
+          <WorkoutSettingsForm />
+        ) : isSpacePart ? (
+          <SpaceScreen part={section as SpacePart} />
+        ) : (
+          <SettingsScreen part={section as SettingsPart} />
+        )}
       </div>
     )
   }
@@ -78,6 +89,9 @@ export function MoreScreen() {
 
       <h2 className="menu-group-title">{t.settings.title}</h2>
       <ul className="menu-list">{SETTINGS_PARTS.map(row)}</ul>
+
+      <h2 className="menu-group-title">{t.more.personalTitle}</h2>
+      <ul className="menu-list">{row('workouts')}</ul>
     </div>
   )
 }

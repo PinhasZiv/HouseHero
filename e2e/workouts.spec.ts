@@ -1,0 +1,272 @@
+import { expect, test, type Page } from '@playwright/test'
+import { FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb, type FakeWorkoutSettings } from './support/mockSupabase'
+
+/** "Today" as the app itself sees it - the fake profile's own timezone. */
+function appToday(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date())
+}
+
+function shift(n: number): string {
+  const [y, m, d] = appToday().split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10)
+}
+
+function todayDow(): number {
+  const [y, m, d] = appToday().split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay()
+}
+
+function settings(overrides: Partial<FakeWorkoutSettings> = {}): FakeWorkoutSettings {
+  return {
+    user_id: FAKE_USER_ID,
+    enabled: true,
+    program_start: appToday(),
+    goal_date: shift(60),
+    phase: 1,
+    phase_started_on: appToday(),
+    jumps_cleared: false,
+    reminder_hour: null,
+    reminder_minute: 0,
+    training_days: [0, 1, 2, 3, 4, 5, 6],
+    ...overrides,
+  }
+}
+
+/**
+ * A climbing day is always balance and mobility in phase 1, whatever the
+ * weekday - which makes it the one session a test can count on today.
+ */
+function balanceDay(): Partial<FakeDb> {
+  return { workoutSettings: settings(), workoutClimbs: [appToday()] }
+}
+
+async function seed(page: Page, db: FakeDb) {
+  await seedSession(page)
+  await page.addInitScript(() => window.localStorage.setItem('househero.language', 'he'))
+  await installSupabaseMock(page, db)
+}
+
+test('the training tab stays hidden until it is switched on in More', async ({ page }) => {
+  const db = makeFakeDb()
+  await seed(page, db)
+  await page.goto('/')
+  await expect(page.locator('.tab-bar').getByRole('button', { name: 'היום' })).toBeVisible()
+  await expect(page.locator('.tab-bar').getByRole('button', { name: 'אימון' })).toHaveCount(0)
+
+  await page.locator('.tab-bar').getByRole('button', { name: 'עוד' }).click()
+  await page.getByRole('button', { name: /אימון לסקי/ }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'אימון לסקי' })).toBeVisible()
+
+  // No flight date yet: nothing is saved.
+  await page.getByRole('button', { name: 'שמירה' }).click()
+  await expect(page.getByText('צריך לבחור תאריך טיסה.')).toBeVisible()
+  expect(db.workoutSettings ?? null).toBeNull()
+
+  await page.getByLabel('תאריך הטיסה').fill(shift(60))
+  await page.getByRole('button', { name: 'שמירה' }).click()
+  await expect(page.getByText('ההגדרות נשמרו')).toBeVisible()
+  expect(db.workoutSettings).toMatchObject({
+    user_id: FAKE_USER_ID,
+    enabled: true,
+    program_start: appToday(),
+    goal_date: shift(60),
+    phase: 1,
+    jumps_cleared: false,
+    reminder_hour: null,
+    training_days: [0, 1, 2, 3, 4],
+  })
+  await expect(page.locator('.tab-bar').getByRole('button', { name: 'אימון' })).toBeVisible()
+})
+
+test('switching it off hides the tab again', async ({ page }) => {
+  const db = makeFakeDb({ workoutSettings: settings() })
+  await seed(page, db)
+  await page.goto('/?tab=more')
+  await expect(page.locator('.tab-bar').getByRole('button', { name: 'אימון' })).toBeVisible()
+  await page.getByRole('button', { name: /אימון לסקי/ }).click()
+  await page.getByRole('button', { name: 'להציג את לשונית האימון' }).click()
+  await page.getByRole('button', { name: 'שמירה' }).click()
+  await expect(page.getByText('ההגדרות נשמרו')).toBeVisible()
+  expect(db.workoutSettings?.enabled).toBe(false)
+  await expect(page.locator('.tab-bar').getByRole('button', { name: 'אימון' })).toHaveCount(0)
+})
+
+test('today lists the session in order, and ticking and the knee check record it', async ({ page }) => {
+  const db = makeFakeDb(balanceDay())
+  await seed(page, db)
+  await page.goto('/?tab=workouts')
+  await expect(page.getByRole('heading', { level: 1, name: 'אימון' })).toBeVisible()
+  await expect(page.getByText(/שלב 1 · עוד 60 ימים לטיסה/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'איזון וגמישות' })).toBeVisible()
+
+  const names = await page.locator('.workout-item-name').allTextContents()
+  expect(names.slice(0, 4)).toEqual(['אופניים נייחים', expect.any(String), 'כיפוף על כיסא עם כרית', expect.any(String)])
+  expect(names).toContain('עמידה על רגל אחת')
+  expect(names).toHaveLength(9)
+
+  await page.getByRole('checkbox', { name: /^אופניים נייחים/ }).click()
+  await page.getByRole('checkbox', { name: /^יישור מלא מול הקיר/ }).click()
+  await expect(page.getByRole('checkbox', { name: /^אופניים נייחים/ })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByText('2 מתוך 9 תרגילים')).toBeVisible()
+
+  await page.getByRole('button', { name: 'סיום ובדיקת ברך' }).click()
+  const sheet = page.getByRole('dialog', { name: 'איך הברך אחרי האימון?' })
+  await expect(sheet).toBeVisible()
+  await sheet.getByRole('button', { name: 'שמירה' }).click()
+  await expect(page.getByText('האימון נרשם', { exact: true })).toBeVisible()
+  await expect(page.getByText('נרשם אימון חלקי להיום.')).toBeVisible()
+
+  expect(db.workoutSessions).toHaveLength(1)
+  expect(db.workoutSessions?.[0]).toMatchObject({
+    session_on: appToday(),
+    session_kind: 'D',
+    phase: 1,
+    status: 'partial',
+    pain: 0,
+    new_swelling: false,
+    gave_way: false,
+    note: null,
+  })
+  expect(db.workoutLogs?.map((log) => [log.exercise_id, log.sets_done])).toEqual([
+    ['bike_warmup', 1],
+    ['wall_tke', 3],
+  ])
+  // A healthy check-in shows no warning.
+  await expect(page.getByText('הברך שלחה סימן אזהרה')).toHaveCount(0)
+})
+
+test('a knee warning sign in the check-in says to stop and see the physio', async ({ page }) => {
+  const db = makeFakeDb(balanceDay())
+  await seed(page, db)
+  await page.goto('/?tab=workouts')
+  await page.getByRole('checkbox', { name: /^אופניים נייחים/ }).click()
+  await page.getByRole('button', { name: 'סיום ובדיקת ברך' }).click()
+  const sheet = page.getByRole('dialog', { name: 'איך הברך אחרי האימון?' })
+  await sheet.getByRole('button', { name: 'נפיחות חדשה' }).click()
+  await sheet.getByRole('button', { name: 'שמירה' }).click()
+
+  await expect(page.getByRole('alert').filter({ hasText: 'הברך שלחה סימן אזהרה' })).toBeVisible()
+  expect(db.workoutSessions?.[0]?.new_swelling).toBe(true)
+})
+
+test('pain above 3 is a warning sign too', async ({ page }) => {
+  const db = makeFakeDb(balanceDay())
+  await seed(page, db)
+  await page.goto('/?tab=workouts')
+  await page.getByRole('checkbox', { name: /^אופניים נייחים/ }).click()
+  await page.getByRole('button', { name: 'סיום ובדיקת ברך' }).click()
+  const sheet = page.getByRole('dialog', { name: 'איך הברך אחרי האימון?' })
+  await sheet.getByRole('slider').fill('4')
+  await expect(sheet.getByText('כאב: 4')).toBeVisible()
+  await sheet.getByRole('button', { name: 'שמירה' }).click()
+  await expect(page.getByText('הברך שלחה סימן אזהרה')).toBeVisible()
+  expect(db.workoutSessions?.[0]?.pain).toBe(4)
+})
+
+test('finishing with nothing ticked asks for a tick, and skipping records a skip', async ({ page }) => {
+  const db = makeFakeDb(balanceDay())
+  await seed(page, db)
+  await page.goto('/?tab=workouts')
+  await page.getByRole('button', { name: 'סיום ובדיקת ברך' }).click()
+  await expect(page.getByText('צריך לסמן לפחות תרגיל אחד לפני הסיום.')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'דילוג על האימון היום' }).click()
+  await expect(page.getByText('נרשם דילוג על האימון היום.')).toBeVisible()
+  expect(db.workoutSessions?.[0]).toMatchObject({ status: 'skipped', pain: null, new_swelling: null, gave_way: null })
+  expect(db.workoutLogs ?? []).toEqual([])
+})
+
+test('a session logged earlier today comes back ticked', async ({ page }) => {
+  const db = makeFakeDb({
+    ...balanceDay(),
+    workoutSessions: [
+      { id: 'ws-1', session_on: appToday(), session_kind: 'D', phase: 1, status: 'partial', pain: 1, new_swelling: false, gave_way: false, note: null },
+    ],
+    workoutLogs: [{ session_id: 'ws-1', exercise_id: 'heel_slide', sets_done: 2, load_kg: null, reps_in_reserve: null }],
+  })
+  await seed(page, db)
+  await page.goto('/?tab=workouts')
+  await expect(page.getByText('נרשם אימון חלקי להיום.')).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: /^החלקת עקב/ })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByText('1 מתוך 9 תרגילים')).toBeVisible()
+})
+
+test('a climb today turns a strength day into balance and mobility', async ({ page }) => {
+  const db = makeFakeDb({ workoutSettings: settings({ training_days: [todayDow()] }) })
+  await seed(page, db)
+  await page.goto('/?tab=workouts')
+  await expect(page.getByRole('heading', { name: 'אימון כוח A' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'טיפסתי היום' }).click()
+  await expect(page.getByRole('heading', { name: 'איזון וגמישות' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'טיפסתי היום' })).toHaveAttribute('aria-pressed', 'true')
+  expect(db.workoutClimbs).toEqual([appToday()])
+
+  await page.getByRole('button', { name: 'טיפסתי היום' }).click()
+  await expect(page.getByRole('heading', { name: 'אימון כוח A' })).toBeVisible()
+  expect(db.workoutClimbs).toEqual([])
+})
+
+test('a day off the training days is a rest day that names the next session', async ({ page }) => {
+  const others = [0, 1, 2, 3, 4, 5, 6].filter((day) => day !== todayDow())
+  const db = makeFakeDb({ workoutSettings: settings({ training_days: others }) })
+  await seed(page, db)
+  await page.goto('/?tab=workouts')
+  await expect(page.getByRole('heading', { name: 'היום יום מנוחה' })).toBeVisible()
+  await expect(page.getByText(/^האימון הבא: /)).toBeVisible()
+  await expect(page.locator('.workout-item')).toHaveCount(0)
+})
+
+test('an exercise opens its details, and a physio video link is kept for it', async ({ page }) => {
+  const db = makeFakeDb(balanceDay())
+  await seed(page, db)
+  await page.goto('/?tab=workouts')
+  await page.getByRole('button', { name: 'פרטים על כיפוף על כיסא עם כרית' }).click()
+  const sheet = page.getByRole('dialog', { name: 'כיפוף על כיסא עם כרית' })
+  await expect(sheet).toBeVisible()
+  await expect(sheet.getByText('2 × 10, החזקה 5 שנ׳')).toBeVisible()
+  await expect(sheet.getByText('איך עושים')).toBeVisible()
+
+  await sheet.getByLabel('קישור לסרטון').fill('http://example.com/video')
+  await sheet.getByRole('button', { name: 'שמירת הקישור' }).click()
+  await expect(sheet.getByText('הקישור צריך להתחיל ב-https://')).toBeVisible()
+  expect(db.workoutVideos ?? {}).toEqual({})
+
+  await sheet.getByLabel('קישור לסרטון').fill('https://example.com/physio/flexion')
+  await sheet.getByRole('button', { name: 'שמירת הקישור' }).click()
+  const watch = sheet.getByRole('link', { name: 'לצפייה בסרטון' })
+  await expect(watch).toHaveAttribute('href', 'https://example.com/physio/flexion')
+  await expect(watch).toHaveAttribute('rel', 'noopener noreferrer')
+  expect(db.workoutVideos).toEqual({ chair_flexion: 'https://example.com/physio/flexion' })
+
+  await sheet.getByRole('button', { name: 'שינוי הקישור' }).click()
+  await sheet.getByRole('button', { name: 'הסרת הקישור' }).click()
+  await expect(sheet.getByText('אין עדיין סרטון לתרגיל הזה.', { exact: false })).toBeVisible()
+  expect(db.workoutVideos).toEqual({})
+
+  await sheet.getByRole('button', { name: 'סגירה' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('before the start date the tab says when the program begins', async ({ page }) => {
+  const db = makeFakeDb({ workoutSettings: settings({ program_start: shift(3), phase_started_on: shift(3) }) })
+  await seed(page, db)
+  await page.goto('/?tab=workouts')
+  await expect(page.getByRole('heading', { name: /^התוכנית מתחילה ב-/ })).toBeVisible()
+  await expect(page.locator('.workout-item')).toHaveCount(0)
+})
+
+test('the app works as before when the workout tables cannot be read', async ({ page }) => {
+  const db = makeFakeDb()
+  await seedSession(page)
+  await page.addInitScript(() => window.localStorage.setItem('househero.language', 'he'))
+  await installSupabaseMock(page, db)
+  // Registered after the mock, so it wins for this one table.
+  await page.route('**/rest/v1/workout_settings**', (route) =>
+    route.fulfill({ status: 404, contentType: 'application/json', body: '{"message":"relation does not exist"}' }),
+  )
+  await page.goto('/')
+  await expect(page.locator('.tab-bar').getByRole('button', { name: 'היום' })).toBeVisible()
+  await expect(page.locator('.tab-bar').getByRole('button', { name: 'אימון' })).toHaveCount(0)
+})
