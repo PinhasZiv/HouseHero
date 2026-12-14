@@ -56,6 +56,15 @@ describe('0020_plant_reminders.sql', () => {
     expect(fn).toContain("raise exception 'plants_live")
   })
 
+  it('gives every delete in the refresh a WHERE clause, which the API requires', () => {
+    // Called through the API (rpc), Supabase's safeupdate refuses a DELETE
+    // with no WHERE clause - the first trial run failed exactly so.
+    const fn = sql.match(/create or replace function public\.plants_resync_from_plantshare\(\)[\s\S]*?\nend \$\$;/)?.[0] ?? ''
+    const deletes = strip(fn).match(/delete from [^;]+;/g) ?? []
+    expect(deletes.length).toBe(5)
+    for (const statement of deletes) expect(statement, statement).toMatch(/ where /)
+  })
+
   it('records one trial decision per person per day, like notification_log', () => {
     const shadow = code.match(/create table if not exists public\.plant_reminder_shadow \(([\s\S]*?)\n\);/)?.[1] ?? ''
     expect(shadow).toMatch(/primary key \(user_id, local_date\)/)
