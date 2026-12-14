@@ -590,6 +590,13 @@ export const en: Strings = {
   },
 
   workouts: {
+    moved: {
+      title: 'Workouts moved to SkiHero',
+      body: 'The ski training program is now an app of its own. Your settings are already there, and the reminders come from it too.',
+      open: 'Open SkiHero',
+      note: 'This tab will leave HouseHero in about two weeks.',
+      row: 'Moved to SkiHero',
+    },
     title: 'Training',
     phase: (n: number) => `Phase ${n}`,
     daysToGoal: (n: number) => (n === 1 ? 'Target date tomorrow' : `${n} days to the target date`),

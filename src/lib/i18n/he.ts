@@ -595,6 +595,13 @@ export const he = {
 
   workouts: {
     title: 'אימון',
+    moved: {
+      title: 'האימונים עברו ל-SkiHero',
+      body: 'תוכנית האימון לסקי היא עכשיו אפליקציה נפרדת. ההגדרות שלך כבר שם, ומשם יגיעו גם התזכורות.',
+      open: 'פתיחת SkiHero',
+      note: 'הלשונית הזאת תוסר מ-HouseHero בעוד כשבועיים.',
+      row: 'עבר ל-SkiHero',
+    },
     phase: (n: number) => `שלב ${n}`,
     daysToGoal: (n: number) => (n === 1 ? 'מחר תאריך היעד' : `עוד ${n} ימים לתאריך היעד`),
     kindName: { A: 'אימון כוח A', B: 'אימון כוח B', C: 'אימון כוח C', D: 'איזון וגמישות' } as Record<'A' | 'B' | 'C' | 'D', string>,
