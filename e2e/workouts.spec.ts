@@ -246,6 +246,81 @@ test('a session missed yesterday moves to today, and one done yesterday leaves t
   await expect(page.getByRole('heading', { name: 'היום יום מנוחה' })).toBeVisible()
 })
 
+test('a date four weeks ahead shows its session, in the phase the calendar expects, marked as an estimate', async ({ page }) => {
+  // A climbing day is balance and mobility whatever the weekday.
+  const later = shift(28)
+  const db = makeFakeDb({ workoutSettings: settings(), workoutClimbs: [later] })
+  await seed(page, db)
+  await page.goto('/?tab=workouts')
+  await page.getByRole('button', { name: 'לפי תאריך' }).click()
+  await expect(page.getByRole('button', { name: 'לפי תאריך' })).toHaveAttribute('aria-pressed', 'true')
+
+  await page.getByLabel('תאריך', { exact: true }).fill(later)
+  const preview = page.locator('.workout-day-preview')
+  await expect(preview.getByRole('heading', { name: /איזון וגמישות/ })).toBeVisible()
+  await expect(preview.getByText('שלב 2, לפי לוח הזמנים של התוכנית')).toBeVisible()
+  await expect(preview.getByText('זה התכנון לפי מה שידוע היום', { exact: false })).toBeVisible()
+  await expect(preview.getByText('יום טיפוס, ולכן אימון איזון וגמישות.')).toBeVisible()
+
+  await preview.getByRole('button', { name: 'פרטים על כיפוף על כיסא עם כרית' }).click()
+  await expect(page.getByRole('dialog', { name: 'כיפוף על כיסא עם כרית' })).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  const todayView = page.locator('.workout-views').getByRole('button', { name: 'היום' })
+  await todayView.click()
+  await expect(todayView).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.workout-day-preview')).toHaveCount(0)
+})
+
+test('a past date shows what was logged that day', async ({ page }) => {
+  const yesterday = shift(-1)
+  const db = makeFakeDb({
+    workoutSettings: settings({ program_start: shift(-3), phase_started_on: shift(-3) }),
+    workoutSessions: [
+      {
+        id: 'ws-past',
+        session_on: yesterday,
+        session_kind: 'D',
+        phase: 1,
+        status: 'done',
+        pain: 0,
+        new_swelling: false,
+        gave_way: false,
+        note: null,
+      },
+    ],
+  })
+  await seed(page, db)
+  await page.goto('/?tab=workouts')
+  await page.getByRole('button', { name: 'לפי תאריך' }).click()
+  await page.getByLabel('תאריך', { exact: true }).fill(yesterday)
+  const preview = page.locator('.workout-day-preview')
+  await expect(preview.getByRole('heading', { name: /איזון וגמישות/ })).toBeVisible()
+  await expect(preview.getByText('נרשם אימון מלא ביום הזה.')).toBeVisible()
+  await expect(preview.getByText('שלב 1', { exact: true })).toBeVisible()
+})
+
+test('the whole plan lists each phase, marks the current one, and opens a session\'s exercises', async ({ page }) => {
+  const db = makeFakeDb({ workoutSettings: settings() })
+  await seed(page, db)
+  await page.goto('/?tab=workouts')
+  await page.getByRole('button', { name: 'כל התוכנית' }).click()
+
+  const overview = page.locator('.workout-overview')
+  await expect(overview.getByRole('heading', { name: 'בכל אימון, לפני התרגילים של היום' })).toBeVisible()
+  for (const phase of [1, 2, 3, 4]) {
+    await expect(overview.getByRole('heading', { name: new RegExp(`^שלב ${phase}`) })).toBeVisible()
+  }
+  // The goal is 60 days away, before phase 5 would begin.
+  await expect(overview.getByRole('heading', { name: /^שלב 5/ })).toHaveCount(0)
+  await expect(overview.locator('.workout-phase-current').getByRole('heading', { name: /שלב 1 · השלב הנוכחי/ })).toBeVisible()
+  await expect(overview.getByText('עד שיש אישור לקפיצות, מופיעים כאן תרגילים בלי קפיצות.').first()).toBeVisible()
+
+  const phase2 = overview.locator('.workout-phase').nth(1)
+  await phase2.locator('summary', { hasText: 'אימון כוח A' }).click()
+  await expect(phase2.getByRole('button', { name: 'פרטים על גובלט סקוואט לספסל' })).toBeVisible()
+})
+
 test('an exercise opens its details, and a physio video link is kept for it', async ({ page }) => {
   const db = makeFakeDb(balanceDay())
   await seed(page, db)

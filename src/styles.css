@@ -1744,6 +1744,29 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 }
 .workout-actions { display: flex; flex-direction: column; gap: 10px; margin: 18px 0 8px; }
 
+/* The day and whole-plan views next to today's workout. */
+.workout-views { margin-bottom: 12px; }
+.workout-row-text { flex: 1; justify-content: center; min-height: 56px; padding: 10px 12px; }
+.workout-day-view { display: flex; flex-direction: column; gap: 6px; }
+.workout-day-preview p { margin: 4px 0; }
+.workout-overview { display: flex; flex-direction: column; gap: 12px; }
+.workout-phase { gap: 6px; }
+.workout-phase p { margin: 0; }
+.workout-phase-current { border-color: var(--accent); }
+.workout-phase-title { font-size: 1.05rem; margin: 0; }
+.workout-week { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.92rem; }
+.workout-week li { display: flex; gap: 12px; }
+.workout-week-day { color: var(--text-muted); min-width: 4.5em; }
+.workout-session-details { border-top: 1px solid var(--border); padding-top: 4px; }
+.workout-session-details summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  cursor: pointer;
+}
+.workout-session-details[open] summary { margin-bottom: 6px; }
+
 .exercise-sheet { gap: 8px; }
 .exercise-dose { margin: 0; }
 .exercise-heading { font-size: 0.95rem; margin: 10px 0 0; }

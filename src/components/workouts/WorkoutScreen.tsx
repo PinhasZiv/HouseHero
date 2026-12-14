@@ -21,8 +21,12 @@ import { CheckIcon } from '../Icons'
 import { useToast } from '../Toast'
 import { CheckInSheet, type CheckInAnswers } from './CheckInSheet'
 import { ExerciseSheet } from './ExerciseSheet'
+import { DayView, ProgramOverview } from './ProgramView'
 
 const SECTIONS: WorkoutSection[] = ['warmUp', 'flexion', 'main']
+
+type View = 'today' | 'date' | 'program'
+const VIEWS: View[] = ['today', 'date', 'program']
 
 /** The day the person said they are away from the gym, kept on this device. */
 const AWAY_KEY = 'househero.workouts.awayFromGym'
@@ -56,6 +60,7 @@ export function WorkoutScreen({ settings }: { settings: WorkoutSettings }) {
   const userId = auth?.user.id ?? ''
 
   const [loaded, setLoaded] = useState<Loaded | null>(null)
+  const [view, setView] = useState<View>('today')
   const [loadError, setLoadError] = useState(false)
   const [ticked, setTicked] = useState<Set<string>>(new Set())
   const [open, setOpen] = useState<Prescription | null>(null)
@@ -233,9 +238,41 @@ export function WorkoutScreen({ settings }: { settings: WorkoutSettings }) {
     })
   }
 
+  const viewPicker = (
+    <div className="segmented workout-views" role="group" aria-label={t.workouts.viewsLabel}>
+      {VIEWS.map((option) => (
+        <button
+          key={option}
+          type="button"
+          className={option === view ? 'segment segment-active' : 'segment'}
+          aria-pressed={option === view}
+          onClick={() => setView(option)}
+        >
+          {t.workouts.views[option]}
+        </button>
+      ))}
+    </div>
+  )
+
+  if (view !== 'today') {
+    const video = { videos: loaded.videos, onSaveVideo: saveVideo, onRemoveVideo: removeVideo }
+    return (
+      <div className="screen fade-in workout-screen">
+        <Header settings={settings} today={today} />
+        {viewPicker}
+        {view === 'date' ? (
+          <DayView settings={settings} today={today} {...video} />
+        ) : (
+          <ProgramOverview settings={settings} {...video} />
+        )}
+      </div>
+    )
+  }
+
   return (
     <div className="screen fade-in workout-screen">
       <Header settings={settings} today={today} />
+      {viewPicker}
 
       {stop && (
         <section className="card card-warning" role="alert">
