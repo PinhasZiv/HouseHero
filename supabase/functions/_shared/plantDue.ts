@@ -1,5 +1,5 @@
 // Moved from PlantShare (supabase/functions/_shared/due.ts) unchanged, for the
-// plants tab and, from stage 3, the plant reminders in send-reminders.
+// plants tab and, from stage 3, the plant reminders in send-plant-reminders.
 
 // The watering rules, in one place.
 //

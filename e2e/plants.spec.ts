@@ -287,6 +287,21 @@ test.describe('snoozing', () => {
     await expect(sheet.getByText('נענע')).toBeVisible()
     expect(new URL(page.url()).search).toBe('')
   })
+
+  test("the reminder's own links, with its home, open Tonight and the snooze picker", async ({ page }) => {
+    // Exactly what public/sw.js builds from the plant reminder's payload
+    // (scripts/swPlantPush.test.ts): its home, the plants tab, and snooze=1
+    // for the Snooze action.
+    const db = makeFakeDb({ plants: [plant('mint', 'נענע', { period_days: 3, last_watered_date: null, last_watered_by: null })] })
+    await open(page, db, `/?space=${FAKE_SPACE_ID}&tab=plants`)
+    await expect(page.getByRole('heading', { level: 1, name: 'הערב' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'סימון נענע כמושקה' })).toBeVisible()
+
+    await page.goto(`/?space=${FAKE_SPACE_ID}&tab=plants&snooze=1`)
+    const sheet = page.locator('.sheet', { hasText: 'השהיית תזכורת' })
+    await expect(sheet).toBeVisible()
+    await expect(sheet.getByText('נענע')).toBeVisible()
+  })
 })
 
 test.describe('tonight progress and the household streak', () => {

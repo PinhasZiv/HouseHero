@@ -4,9 +4,9 @@
  * here exists, so a renamed or deleted test fails the build instead of
  * quietly leaving a feature unchecked.
  *
- * `later` marks the part of a feature that only the evening reminder can
- * show. Those parts move in stage 3, which adds their tests and removes the
- * marks; until then the reminder still comes from PlantShare itself.
+ * Stage 3 added the evening reminder's own tests (REMINDERS, SNOOZES,
+ * WORDING, WORKER), so every feature is now checked whole and no `later` mark
+ * is left. A new `later` mark fails features.test.ts.
  */
 export interface FeatureCheck {
   file: string
@@ -26,6 +26,11 @@ const DATA = 'supabase/data/plantshare.test.ts'
 const DUE = 'src/lib/plants/due.test.ts'
 const HISTORY = 'src/lib/plants/history.test.ts'
 const STREAK = 'src/lib/plants/streak.test.ts'
+const REMINDERS = 'supabase/functions/_shared/plantReminders.test.ts'
+const SNOOZES = 'supabase/functions/_shared/plantSnoozeResend.test.ts'
+const WORDING = 'supabase/functions/_shared/plantMessages.test.ts'
+const WORKER = 'scripts/swPlantPush.test.ts'
+const SHADOW = 'supabase/migrations/plant_reminders.test.ts'
 
 export const PLANT_FEATURES: Feature[] = [
   {
@@ -80,8 +85,9 @@ export const PLANT_FEATURES: Feature[] = [
     checks: [
       { file: E2E, test: 'a late plant shows how many days late, worst first' },
       { file: DUE, test: 'stops warning after the third late day but keeps the plant listed' },
+      { file: REMINDERS, test: 'warns on late days 1 to 3, then goes quiet about that plant' },
+      { file: SNOOZES, test: 'is stale once the plant is past the late-warning cutoff' },
     ],
-    later: 'stage 3: the reminder itself stops after the third late day',
   },
   {
     id: 7,
@@ -90,8 +96,12 @@ export const PLANT_FEATURES: Feature[] = [
       { file: E2E, test: 'snoozing a plant moves it to Snoozed, and cancelling brings it back' },
       { file: E2E, test: "a notification's Snooze action opens the picker for everything due" },
       { file: SQL, test: 'keeps snoozes personal' },
+      { file: SNOOZES, test: 'resends for a plant that is still due' },
+      { file: SNOOZES, test: 'is stale once the plant was watered in the meantime' },
+      { file: SNOOZES, test: 'opens the plants tab, with one tag per plant' },
+      { file: WORKER, test: "its Snooze action opens the plants tab's snooze picker" },
+      { file: E2E, test: "the reminder's own links, with its home, open Tonight and the snooze picker" },
     ],
-    later: 'stage 3: the repeat reminder when a snooze ends',
   },
   {
     id: 8,
@@ -100,14 +110,23 @@ export const PLANT_FEATURES: Feature[] = [
       { file: E2E, test: 'More › Plant reminder saves the time and the time zone' },
       { file: SQL, test: 'keeps the notification log server-only' },
       { file: DUE, test: 'never notifies twice about a plant someone else already watered' },
+      { file: REMINDERS, test: 'opens at the chosen time and stays open for the window' },
+      { file: REMINDERS, test: "follows the person's own time and time zone" },
+      { file: REMINDERS, test: "records a 'none' day when nothing is due, so it is not checked again" },
+      { file: REMINDERS, test: 'leaves out a plant already watered tonight, by anyone' },
+      { file: SHADOW, test: 'records one trial decision per person per day, like notification_log' },
     ],
-    later: 'stage 3: sending once a day at that time',
   },
   {
     id: 9,
     what: 'Tapping the reminder opens Tonight',
-    checks: [{ file: E2E, test: 'with plants on, the tab is there and the notification link opens Tonight' }],
-    later: 'stage 3: the reminder carries that link',
+    checks: [
+      { file: E2E, test: 'with plants on, the tab is there and the notification link opens Tonight' },
+      { file: REMINDERS, test: 'opens the plants tab in the home of the first plant, one tag a day' },
+      { file: WORKER, test: 'opens the plants tab of its home' },
+      { file: WORKER, test: 'stays until dealt with and offers Snooze' },
+      { file: E2E, test: "the reminder's own links, with its home, open Tonight and the snooze picker" },
+    ],
   },
   {
     id: 10,
@@ -123,13 +142,21 @@ export const PLANT_FEATURES: Feature[] = [
   {
     id: 11,
     what: 'Hebrew and English, the reminder included',
-    checks: [{ file: E2E, test: 'the plants tab reads in English' }],
-    later: 'stage 3: the reminder text in both languages',
+    checks: [
+      { file: E2E, test: 'the plants tab reads in English' },
+      { file: WORDING, test: 'names the plants and how late they are, in Hebrew' },
+      { file: WORDING, test: 'says the same thing in English' },
+      { file: REMINDERS, test: "writes in the person's own language, Hebrew when none is set" },
+      { file: REMINDERS, test: 'lays English out left to right' },
+    ],
   },
   {
     id: 12,
     what: 'More than one home per person',
-    checks: [{ file: E2E, test: 'Tonight covers every home, naming each, while All plants follows the chosen home' }],
+    checks: [
+      { file: E2E, test: 'Tonight covers every home, naming each, while All plants follows the chosen home' },
+      { file: REMINDERS, test: 'covers every home, naming each only when there is more than one' },
+    ],
   },
   {
     id: 13,

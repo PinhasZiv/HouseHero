@@ -35,9 +35,19 @@ describe('the PlantShare feature checklist', () => {
     expect(missing).toEqual([])
   })
 
-  it('leaves only reminder parts for stage 3', () => {
-    const later = PLANT_FEATURES.filter((feature) => feature.later).map((feature) => feature.id)
-    expect(later).toEqual([6, 7, 8, 9, 11])
-    for (const feature of PLANT_FEATURES.filter((f) => f.later)) expect(feature.later).toMatch(/^stage 3: /)
+  it('leaves nothing for later now that the reminder has moved too (stage 3)', () => {
+    expect(PLANT_FEATURES.filter((feature) => feature.later).map((feature) => feature.id)).toEqual([])
+  })
+
+  it('checks the evening reminder itself wherever a feature reaches it', () => {
+    const reminderFiles = new Set([
+      'supabase/functions/_shared/plantReminders.test.ts',
+      'supabase/functions/_shared/plantSnoozeResend.test.ts',
+      'supabase/functions/_shared/plantMessages.test.ts',
+    ])
+    for (const id of [6, 7, 8, 9, 11, 12]) {
+      const feature = PLANT_FEATURES.find((f) => f.id === id)!
+      expect(feature.checks.some((check) => reminderFiles.has(check.file)), feature.what).toBe(true)
+    }
   })
 })
