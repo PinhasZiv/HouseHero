@@ -3,6 +3,7 @@
 // returns nothing but the signed-in person's own rows.
 
 import { supabase } from '../supabase'
+import type { DayRecord } from './schedule'
 import type { ExerciseLog, WorkoutSession, WorkoutSettings } from './today'
 
 export type SettingsInput = Omit<WorkoutSettings, 'user_id'>
@@ -56,6 +57,21 @@ export async function fetchSession(date: string): Promise<LoggedSession | null> 
     .eq('session_id', session.id)
   if (logs.error) throw logs.error
   return { session, logs: (logs.data ?? []) as ExerciseLog[] }
+}
+
+/** What was logged on each day from `from` up to, not including, `before`. */
+export async function fetchDayRecords(from: string, before: string): Promise<DayRecord[]> {
+  if (from >= before) return []
+  const { data, error } = await supabase
+    .from('workout_sessions')
+    .select('session_on, status')
+    .gte('session_on', from)
+    .lt('session_on', before)
+  if (error) throw error
+  return (data ?? []).map((row: { session_on: string; status: DayRecord['status'] }) => ({
+    date: row.session_on,
+    status: row.status,
+  }))
 }
 
 export type SessionInput = Omit<WorkoutSession, 'id'>

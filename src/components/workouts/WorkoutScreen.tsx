@@ -4,7 +4,7 @@ import { useI18n } from '../../lib/i18n'
 import { addDays } from '../../lib/taskDue'
 import * as workoutApi from '../../lib/workouts/api'
 import { EXERCISES, type Prescription } from '../../lib/workouts/program'
-import { assessCheckIn, daysToGoal, weekStart } from '../../lib/workouts/schedule'
+import { assessCheckIn, daysToGoal, weekStart, type DayRecord } from '../../lib/workouts/schedule'
 import {
   finishStatus,
   hasAtHomeOption,
@@ -39,6 +39,8 @@ interface Loaded {
   climbs: string[]
   session: WorkoutSession | null
   videos: Record<string, string>
+  /** What was logged earlier this week, to move a missed session along. */
+  records: DayRecord[]
 }
 
 /**
@@ -79,12 +81,13 @@ export function WorkoutScreen({ settings }: { settings: WorkoutSettings }) {
   const load = useCallback(async () => {
     setLoadError(false)
     try {
-      const [climbs, logged, videos] = await Promise.all([
+      const [climbs, logged, videos, records] = await Promise.all([
         workoutApi.fetchClimbs(weekStart(today), addDays(today, 14)),
         workoutApi.fetchSession(today),
         workoutApi.fetchVideoLinks(),
+        workoutApi.fetchDayRecords(weekStart(today), today),
       ])
-      setLoaded({ climbs, session: logged?.session ?? null, videos })
+      setLoaded({ climbs, session: logged?.session ?? null, videos, records })
       setTicked(new Set((logged?.logs ?? []).filter((log) => log.sets_done > 0).map((log) => log.exercise_id)))
     } catch {
       setLoadError(true)
@@ -96,11 +99,15 @@ export function WorkoutScreen({ settings }: { settings: WorkoutSettings }) {
   }, [load])
 
   const day = useMemo(
-    () => workoutFor(settings, loaded?.climbs ?? [], today, loaded?.session?.session_kind ?? null),
+    () =>
+      workoutFor(settings, loaded?.climbs ?? [], today, loaded?.session?.session_kind ?? null, {
+        today,
+        records: loaded?.records ?? [],
+      }),
     [settings, loaded, today],
   )
   const next = useMemo(
-    () => (day.kind ? null : nextWorkout(settings, loaded?.climbs ?? [], today)),
+    () => (day.kind ? null : nextWorkout(settings, loaded?.climbs ?? [], today, loaded?.records ?? [])),
     [day.kind, settings, loaded, today],
   )
   const state = programState(settings, today)

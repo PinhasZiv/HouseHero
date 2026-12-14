@@ -6,6 +6,8 @@ import {
   hasAtHomeOption,
   isVideoUrl,
   logsFor,
+  parseReminderField,
+  reminderField,
   nextWorkout,
   programState,
   setsOf,
@@ -95,6 +97,40 @@ describe('workoutFor', () => {
   })
 })
 
+describe('a missed session on the screen', () => {
+  it('moves a missed Sunday to Monday, and leaves the week alone without a log to go by', () => {
+    expect(workoutFor(settings(), [], '2026-12-14', null, { today: '2026-12-14', records: [] }).kind).toBe('A')
+    expect(workoutFor(settings(), [], '2026-12-14').kind).toBe('D')
+  })
+
+  it('keeps the week when Sunday was done or partly done', () => {
+    const history = (status: 'done' | 'partial' | 'skipped') => ({
+      today: '2026-12-14',
+      records: [{ date: '2026-12-13', status }],
+    })
+    expect(workoutFor(settings(), [], '2026-12-14', null, history('done')).kind).toBe('D')
+    expect(workoutFor(settings(), [], '2026-12-14', null, history('partial')).kind).toBe('D')
+    expect(workoutFor(settings(), [], '2026-12-14', null, history('skipped')).kind).toBe('A')
+  })
+
+  it('turns Friday into a training day when Thursday was missed', () => {
+    const records = ['2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16'].map((date) => ({
+      date,
+      status: 'done' as const,
+    }))
+    expect(workoutFor(settings(), [], '2026-12-18', null, { today: '2026-12-18', records }).kind).toBe('C')
+  })
+
+  it('does not move today\'s session before the day is over', () => {
+    const records = ['2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16'].map((date) => ({
+      date,
+      status: 'done' as const,
+    }))
+    expect(workoutFor(settings(), [], '2026-12-17', null, { today: '2026-12-17', records }).kind).toBe('C')
+    expect(nextWorkout(settings(), [], '2026-12-17', records)?.date).toBe('2026-12-20')
+  })
+})
+
 describe('nextWorkout', () => {
   it('finds Sunday after a Friday rest day', () => {
     expect(nextWorkout(settings(), [], '2026-12-18')?.date).toBe('2026-12-20')
@@ -180,5 +216,29 @@ describe('hasAtHomeOption', () => {
 
   it('is false for a rest day', () => {
     expect(hasAtHomeOption(workoutFor(settings(), [], '2026-12-18').items)).toBe(false)
+  })
+})
+
+describe('the reminder time field', () => {
+  it('shows a stored time as HH:MM, and nothing when no time was picked', () => {
+    expect(reminderField(7, 5)).toBe('07:05')
+    expect(reminderField(19, 30)).toBe('19:30')
+    expect(reminderField(null, 0)).toBe('')
+  })
+
+  it('reads the field back, and an empty or broken field is no reminder', () => {
+    expect(parseReminderField('07:05')).toEqual({ reminder_hour: 7, reminder_minute: 5 })
+    expect(parseReminderField('00:00')).toEqual({ reminder_hour: 0, reminder_minute: 0 })
+    expect(parseReminderField('')).toEqual({ reminder_hour: null, reminder_minute: 0 })
+    expect(parseReminderField('25:00')).toEqual({ reminder_hour: null, reminder_minute: 0 })
+    expect(parseReminderField('7')).toEqual({ reminder_hour: null, reminder_minute: 0 })
+  })
+
+  it('round-trips every minute of the day', () => {
+    for (let hour = 0; hour < 24; hour += 1) {
+      for (const minute of [0, 15, 59]) {
+        expect(parseReminderField(reminderField(hour, minute))).toEqual({ reminder_hour: hour, reminder_minute: minute })
+      }
+    }
   })
 })

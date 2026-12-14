@@ -112,6 +112,62 @@ export function sessionOn(input: WeekPlanInput): SessionKind | null {
 }
 
 // ---------------------------------------------------------------------------
+// A missed session moves to the next free day of the same week.
+
+/** What was recorded for a day: a logged session's status. */
+export interface DayRecord {
+  date: string
+  status: 'done' | 'partial' | 'skipped'
+}
+
+export interface WeekHistory {
+  /** The person's own today: days before it are over. */
+  today: string
+  /** Days before the program began are never missed. */
+  programStart: string
+  /** Sessions logged this week, in any status. */
+  records: readonly DayRecord[]
+}
+
+/**
+ * The training days of the week holding `input.date`, after missed sessions
+ * moved. Walks the past days of the week in order; a day that had a session
+ * planned and has nothing done on it (no log, or a skip) is missed. That day
+ * stops being a training day and the next non-training day of the same week
+ * becomes one, so the rest of the week's sessions shift by a day. A miss with
+ * no free day left in the week is dropped: the next week starts fresh.
+ */
+export function trainingDaysAfterMisses(input: WeekPlanInput, history: WeekHistory): number[] {
+  const start = weekStart(input.date)
+  const days = new Set(input.trainingDays)
+  const doneOn = new Set(
+    history.records.filter((record) => record.status !== 'skipped').map((record) => record.date),
+  )
+
+  for (let i = 0; i < 7; i += 1) {
+    const date = addDays(start, i)
+    if (date >= history.today) break
+    if (date < history.programStart || doneOn.has(date) || !days.has(i)) continue
+    const planned = planWeek({ ...input, trainingDays: [...days] }).days[i]?.session ?? null
+    if (!planned) continue
+    days.delete(i)
+    for (let j = i + 1; j < 7; j += 1) {
+      if (!days.has(j)) {
+        days.add(j)
+        break
+      }
+    }
+  }
+
+  return [...days].sort((a, b) => a - b)
+}
+
+/** planWeek, with this week's missed sessions moved to the next free day. */
+export function planWeekWithHistory(input: WeekPlanInput, history: WeekHistory): WeekPlan {
+  return planWeek({ ...input, trainingDays: trainingDaysAfterMisses(input, history) })
+}
+
+// ---------------------------------------------------------------------------
 // The check-in after a workout.
 
 export interface CheckIn {

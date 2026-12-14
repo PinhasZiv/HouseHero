@@ -11,7 +11,7 @@
 // the mercy of Android's battery optimiser.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4'
-import { classify, formatTimeIn, minutesOfDayIn, todayIn, type DueTask } from '../_shared/taskDue.ts'
+import { addDays, classify, formatTimeIn, minutesOfDayIn, todayIn, type DueTask } from '../_shared/taskDue.ts'
 import { loadConfig } from '../_shared/config.ts'
 import { composeReminder, composeTimeLimitedReminder, isLanguage, type Language } from '../_shared/messages.ts'
 import { isTaskPaused, isUserPaused, type Pause } from '../_shared/pauses.ts'
@@ -35,6 +35,8 @@ import {
   type WeeklyReport,
 } from '../_shared/weeklyReport.ts'
 import { sendPush, type PushTarget } from '../_shared/webpush.ts'
+import { composeWorkoutReminder, workoutReminderDue, type WorkoutReminderSettings } from '../_shared/workoutReminders.ts'
+import { weekStart, type DayRecord } from '../_shared/workoutSchedule.ts'
 
 interface Profile {
   id: string
@@ -623,6 +625,97 @@ Deno.serve(async (request) => {
           },
           config.vapid,
         )
+      }
+    }
+  }
+
+  // The personal workout tab (0017/0018): a fixed 09:15 reminder on every
+  // training day, one at the time the person picked if they did, and an
+  // evening nudge if nothing is logged yet. Only for people who switched the
+  // tab on. Its own tables, so a project that has not run 0017 yet just skips
+  // this part.
+  const workoutSettings = await admin
+    .from('workout_settings')
+    .select('user_id, enabled, program_start, goal_date, phase, reminder_hour, reminder_minute, training_days')
+    .eq('enabled', true)
+  if (workoutSettings.error) {
+    console.error('loading workout settings failed', workoutSettings.error.message)
+  } else {
+    type WorkoutRow = WorkoutReminderSettings & { user_id: string }
+    const candidates = ((workoutSettings.data ?? []) as WorkoutRow[]).filter(
+      (row) => profilesById.has(row.user_id) && subsByUser.get(row.user_id)?.length,
+    )
+    if (candidates.length) {
+      const userIds = candidates.map((row) => row.user_id)
+      // Wide enough for every time zone's "today" and the week around it.
+      const utcToday = nowIso.slice(0, 10)
+      const [climbs, sessions] = await Promise.all([
+        admin
+          .from('workout_climbs')
+          .select('user_id, climbed_on')
+          .in('user_id', userIds)
+          .gte('climbed_on', addDays(utcToday, -8))
+          .lte('climbed_on', addDays(utcToday, 8)),
+        // The whole week so far: a missed session moves to the next free day.
+        admin
+          .from('workout_sessions')
+          .select('user_id, session_on, status')
+          .in('user_id', userIds)
+          .gte('session_on', addDays(utcToday, -8))
+          .lte('session_on', addDays(utcToday, 1)),
+      ])
+      if (climbs.error || sessions.error) {
+        console.error('loading workout days failed', (climbs.error ?? sessions.error)?.message)
+      } else {
+        const climbRows = (climbs.data ?? []) as { user_id: string; climbed_on: string }[]
+        const sessionRows = (sessions.data ?? []) as { user_id: string; session_on: string; status: DayRecord['status'] }[]
+        for (const row of candidates) {
+          const profile = profilesById.get(row.user_id)
+          if (!profile) continue
+          const localDate = todayIn(profile.timezone, now)
+          const ownSessions = sessionRows.filter((session) => session.user_id === row.user_id)
+          const from = weekStart(localDate)
+          const due = workoutReminderDue({
+            settings: row,
+            climbDates: climbRows.filter((climb) => climb.user_id === row.user_id).map((climb) => climb.climbed_on),
+            logged: ownSessions.some((session) => session.session_on === localDate),
+            records: ownSessions
+              .filter((session) => session.session_on >= from && session.session_on < localDate)
+              .map((session) => ({ date: session.session_on, status: session.status })),
+            localDate,
+            localMinutes: minutesOfDayIn(profile.timezone, now),
+            windowMinutes: WINDOW_MINUTES,
+          })
+          if (!due) continue
+          const language: Language = isLanguage(profile.language) ? profile.language : 'he'
+          const { title, body } = composeWorkoutReminder(due, language)
+
+          if (dryRun) {
+            report.push({ workout: { user: profile.display_name ?? row.user_id, slot: due.slot, body } })
+            continue
+          }
+
+          // Same claim-by-insert mutex as notification_log.
+          const claim = await admin
+            .from('workout_reminder_log')
+            .insert({ user_id: row.user_id, local_date: localDate, slot: due.slot })
+            .select('user_id')
+          if (claim.error || !claim.data?.length) continue // already sent, or 0018 not run yet
+
+          sentCount += await pushToSubscriptions(
+            subsByUser.get(row.user_id) ?? [],
+            {
+              title,
+              body,
+              lang: language,
+              dir: language === 'he' ? 'rtl' : 'ltr',
+              // One tag a day: a later reminder replaces the earlier one.
+              tag: `househero-workout-${localDate}`,
+              tab: 'workouts',
+            },
+            config.vapid,
+          )
+        }
       }
     }
   }

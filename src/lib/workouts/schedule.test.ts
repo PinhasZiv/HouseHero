@@ -5,10 +5,13 @@ import {
   daysToGoal,
   expectedPhase,
   planWeek,
+  planWeekWithHistory,
   sessionOn,
+  trainingDaysAfterMisses,
   shouldAddLoad,
   shouldTalkToDoctor,
   weekStart,
+  type DayRecord,
   type WeekPlanInput,
 } from './schedule'
 
@@ -109,6 +112,56 @@ describe('sessionOn', () => {
     expect(sessionOn({ ...base, date: MON })).toBe('D')
     expect(sessionOn({ ...base, date: THU })).toBe('C')
     expect(sessionOn({ ...base, date: FRI })).toBeNull()
+  })
+})
+
+describe('a missed session moves to the next free day', () => {
+  const base = { shape: WEEK_SHAPES[1], trainingDays: SUN_TO_THU, climbDates: [] as string[] }
+  const done = (...dates: string[]): DayRecord[] => dates.map((date) => ({ date, status: 'done' }))
+  const plan = (date: string, today: string, records: DayRecord[], programStart = '2026-12-01') =>
+    planWeekWithHistory({ ...base, date }, { today, programStart, records }).days.map((day) => day.session)
+
+  it('keeps the week as it is when every past session was done', () => {
+    expect(plan(WED, WED, done(SUN, MON, TUE))).toEqual(['A', 'D', 'B', 'D', 'C', null, null])
+  })
+
+  it('moves a missed Sunday to Monday and shifts the rest of the week by a day', () => {
+    expect(plan(MON, MON, [])).toEqual([null, 'A', 'D', 'B', 'D', 'C', null])
+    expect(trainingDaysAfterMisses({ ...base, date: MON }, { today: MON, programStart: '2026-12-01', records: [] })).toEqual([
+      1, 2, 3, 4, 5,
+    ])
+  })
+
+  it('counts a skip as missed, and a partial session as done', () => {
+    expect(plan(MON, MON, [{ date: SUN, status: 'skipped' }])).toEqual([null, 'A', 'D', 'B', 'D', 'C', null])
+    expect(plan(MON, MON, [{ date: SUN, status: 'partial' }])).toEqual(['A', 'D', 'B', 'D', 'C', null, null])
+  })
+
+  it('moves a missed Thursday to Friday', () => {
+    expect(plan(FRI, FRI, done(SUN, MON, TUE, WED))).toEqual(['A', 'D', 'B', 'D', null, 'C', null])
+  })
+
+  it('keeps moving when the moved session is missed too', () => {
+    expect(plan(TUE, TUE, [])).toEqual([null, null, 'A', 'D', 'B', 'D', 'C'])
+  })
+
+  it('drops a miss with no free day left this week, and starts the next week fresh', () => {
+    const everyDay = { ...base, trainingDays: [0, 1, 2, 3, 4, 5, 6] }
+    const days = planWeekWithHistory({ ...everyDay, date: MON }, { today: MON, programStart: '2026-12-01', records: [] })
+    expect(days.days.map((day) => day.session)).toEqual([null, 'A', 'D', 'B', 'D', 'C', null])
+    // Saturday missed: the week after begins with its own A, untouched.
+    const nextSunday = '2026-12-20'
+    expect(plan(nextSunday, nextSunday, done(SUN, MON, TUE, WED, THU))).toEqual(['A', 'D', 'B', 'D', 'C', null, null])
+  })
+
+  it('never counts today, a later day, or a day before the program began as missed', () => {
+    expect(plan(SUN, SUN, [])).toEqual(['A', 'D', 'B', 'D', 'C', null, null])
+    expect(plan(THU, MON, [])).toEqual([null, 'A', 'D', 'B', 'D', 'C', null])
+    expect(plan(WED, WED, done(TUE), TUE)).toEqual(['A', 'D', 'B', 'D', 'C', null, null])
+  })
+
+  it('leaves a missed rest day alone', () => {
+    expect(plan(SAT, SAT, done(SUN, MON, TUE, WED, THU))).toEqual(['A', 'D', 'B', 'D', 'C', null, null])
   })
 })
 

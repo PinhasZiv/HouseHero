@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { weekdayShort } from '../../lib/format'
 import { useI18n } from '../../lib/i18n'
-import { settingsProblem } from '../../lib/workouts/today'
+import { parseReminderField, reminderField, settingsProblem } from '../../lib/workouts/today'
 import { useApp } from '../../state/AppState'
 import { useWorkouts } from '../../state/WorkoutState'
 import { useToast } from '../Toast'
@@ -10,8 +10,9 @@ const DEFAULT_DAYS = [0, 1, 2, 3, 4]
 
 /**
  * Switching the training tab on, and the few facts the plan needs: when it
- * starts, the target date it counts down to, which days the gym is open, and
- * whether a clinician has cleared jumps. The phase is not set here - it
+ * starts, the target date it counts down to, which days the gym is open, the
+ * reminder time (none until one is picked), and whether a clinician has
+ * cleared jumps. The phase is not set here - it
  * starts at 1 and moves on only when the person confirms a gate.
  */
 export function WorkoutSettingsForm() {
@@ -25,6 +26,7 @@ export function WorkoutSettingsForm() {
   const [goalDate, setGoalDate] = useState(settings?.goal_date ?? '')
   const [trainingDays, setTrainingDays] = useState<number[]>(settings?.training_days ?? DEFAULT_DAYS)
   const [jumpsCleared, setJumpsCleared] = useState(settings?.jumps_cleared ?? false)
+  const [reminder, setReminder] = useState(reminderField(settings?.reminder_hour ?? null, settings?.reminder_minute ?? 0))
   const [busy, setBusy] = useState(false)
   const [tried, setTried] = useState(false)
 
@@ -51,8 +53,7 @@ export function WorkoutSettingsForm() {
         phase,
         phase_started_on: phaseStartedOn < programStart ? programStart : phaseStartedOn,
         jumps_cleared: jumpsCleared,
-        reminder_hour: settings?.reminder_hour ?? null,
-        reminder_minute: settings?.reminder_minute ?? 0,
+        ...parseReminderField(reminder),
         training_days: trainingDays,
       })
       toast.show(t.workouts.settings.saved)
@@ -103,6 +104,12 @@ export function WorkoutSettingsForm() {
           ))}
         </div>
       </fieldset>
+
+      <label className="field">
+        <span>{t.workouts.settings.reminder}</span>
+        <input type="time" value={reminder} onChange={(event) => setReminder(event.target.value)} />
+      </label>
+      <p className="muted small">{reminder ? t.workouts.settings.reminderHint : t.workouts.settings.noReminder}</p>
 
       <button
         type="button"
