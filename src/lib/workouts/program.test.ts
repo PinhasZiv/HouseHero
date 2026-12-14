@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { isVideoUrl } from './today'
 import {
   EXERCISES,
   FLEXION,
@@ -163,9 +164,52 @@ describe('phase gates', () => {
 describe('privacy', () => {
   it('keeps personal medical detail and private links out of the public repo', () => {
     // The repo is public. A person's own findings and the links to their own
-    // videos belong in their workout_* rows, never in this file.
+    // videos belong in their workout_* rows, never in this file. The only
+    // link here is the public YouTube address the demo videos are built on.
     const source = readFileSync(join(import.meta.dirname ?? __dirname, 'program.ts'), 'utf8')
     expect(source).not.toMatch(/\bMRI\b|\bACL\b|\bPCL\b|\bMCL\b|menisc|מניסקוס/i)
-    expect(source).not.toMatch(/https?:\/\//)
+    const links = source.match(/https?:\/\/[^\s'`"]*/g) ?? []
+    expect(links).toEqual(['https://www.youtube.com/watch?v=${videoId}'])
+    expect(source).not.toMatch(/drive\.google|docs\.google|dropbox|wa\.me|whatsapp/i)
+  })
+})
+
+describe('demo videos and home alternatives', () => {
+  const all = Object.values(EXERCISES)
+
+  it('gives demo videos as public YouTube watch links', () => {
+    const demos = all.flatMap((exercise) => [exercise.demo, exercise.atHome?.demo]).filter((url) => url !== undefined)
+    expect(demos.length).toBeGreaterThan(20)
+    for (const url of demos) {
+      expect(url).toMatch(/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/)
+      expect(isVideoUrl(url)).toBe(true)
+    }
+  })
+
+  it('has a demo or an at-home version for nearly every exercise', () => {
+    // Only the bike and the ski stance go without a demo: the bike needs
+    // none and the ski stance is written out step by step.
+    const withoutDemo = all.filter((exercise) => !exercise.demo).map((exercise) => exercise.id).sort()
+    expect(withoutDemo).toEqual(['bike_intervals', 'bike_warmup', 'cod_drill', 'ski_stance_shifts', 'supported_lunge'])
+  })
+
+  it('offers a home version for every exercise that needs gym equipment', () => {
+    const gymOnly = ['bike_warmup', 'bike_intervals', 'goblet_box_squat', 'unstable_stance', 'perturbation_stance', 'wall_tke', 'lateral_band_walk', 'band_walk_squat', 'pallof_press'] as const
+    for (const id of gymOnly) {
+      const atHome = EXERCISES[id].atHome
+      expect(atHome, id).toBeDefined()
+      expect(atHome!.name.he.length).toBeGreaterThan(0)
+      expect(atHome!.name.en.length).toBeGreaterThan(0)
+      expect(atHome!.how.he.length).toBeGreaterThan(20)
+      expect(atHome!.how.en.length).toBeGreaterThan(20)
+    }
+  })
+
+  it('keeps knee limits in the home versions: no jumps or running', () => {
+    for (const exercise of all) {
+      if (!exercise.atHome) continue
+      expect(exercise.needsJumpClearance).toBe(false)
+      expect(exercise.atHome.how.en).not.toMatch(/jump|\bhop/i)
+    }
   })
 })

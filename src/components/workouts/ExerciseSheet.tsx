@@ -8,6 +8,8 @@ import { useDialog } from '../../lib/useDialog'
 interface ExerciseSheetProps {
   prescription: Prescription
   videoUrl: string | null
+  /** The person said they are away from the gym today: lead with the home version. */
+  awayFromGym?: boolean
   onSaveVideo: (url: string) => Promise<void>
   onRemoveVideo: () => Promise<void>
   onClose: () => void
@@ -15,13 +17,25 @@ interface ExerciseSheetProps {
 
 /**
  * One exercise, explained: how it is done, what to watch for, the knee's
- * limit, and the person's own demo video. The video link is theirs (one the
- * physio sent), kept in the database and never in the app's code.
+ * limit, what to do instead away from the gym, and a video. The person's own
+ * video (one the physio sent, kept in the database) comes first; otherwise a
+ * public demo video from the program is offered.
  */
-export function ExerciseSheet({ prescription, videoUrl, onSaveVideo, onRemoveVideo, onClose }: ExerciseSheetProps) {
+export function ExerciseSheet({
+  prescription,
+  videoUrl,
+  awayFromGym = false,
+  onSaveVideo,
+  onRemoveVideo,
+  onClose,
+}: ExerciseSheetProps) {
   const { t, language } = useI18n()
   const { titleId, dialogProps } = useDialog<HTMLDivElement>(onClose)
   const exercise = EXERCISES[prescription.exercise]
+  const atHome = exercise.atHome
+  const homeFirst = awayFromGym && atHome !== undefined
+  const lead = homeFirst ? atHome : exercise
+  const demo = (homeFirst ? atHome.demo : undefined) ?? exercise.demo
   const [editing, setEditing] = useState(false)
   const [link, setLink] = useState(videoUrl ?? '')
   const [error, setError] = useState<string | null>(null)
@@ -52,14 +66,15 @@ export function ExerciseSheet({ prescription, videoUrl, onSaveVideo, onRemoveVid
   return (
     <div className="sheet-backdrop" onClick={onClose} role="presentation">
       <div className="sheet exercise-sheet" {...dialogProps} onClick={(event) => event.stopPropagation()}>
-        <h2 id={titleId}>{exercise.name[language]}</h2>
+        <h2 id={titleId}>{lead.name[language]}</h2>
+        {homeFirst && <p className="muted small">{t.workouts.exercise.instead(exercise.name[language])}</p>}
         <p className="exercise-dose">
           <span className="muted">{t.workouts.exercise.dose}: </span>
           <b>{prescription.dose[language]}</b>
         </p>
 
         <h3 className="exercise-heading">{t.workouts.exercise.how}</h3>
-        <p>{exercise.how[language]}</p>
+        <p>{lead.how[language]}</p>
         {exercise.perSide && <p className="muted small">{t.workouts.exercise.perSide}</p>}
 
         {exercise.cues.length > 0 && (
@@ -80,8 +95,30 @@ export function ExerciseSheet({ prescription, videoUrl, onSaveVideo, onRemoveVid
           </p>
         )}
 
+        {atHome && (
+          <section className="exercise-alt">
+            <h3 className="exercise-heading">{homeFirst ? t.workouts.exercise.atGym : t.workouts.exercise.atHome}</h3>
+            <p>
+              <b>{(homeFirst ? exercise : atHome).name[language]}: </b>
+              {(homeFirst ? exercise : atHome).how[language]}
+            </p>
+          </section>
+        )}
+
         <h3 className="exercise-heading">{t.workouts.exercise.video}</h3>
-        {videoUrl && !editing ? (
+        {!videoUrl && demo && !editing ? (
+          <div className="exercise-video-demo">
+            <div className="exercise-video-actions">
+              <a className="btn btn-primary" href={demo} target="_blank" rel="noopener noreferrer">
+                {t.workouts.exercise.watchDemo}
+              </a>
+              <button type="button" className="btn btn-ghost" onClick={() => setEditing(true)} disabled={busy}>
+                {t.workouts.exercise.addOwn}
+              </button>
+            </div>
+            <p className="muted small">{t.workouts.exercise.demoNote}</p>
+          </div>
+        ) : videoUrl && !editing ? (
           <div className="exercise-video-actions">
             <a className="btn btn-primary" href={videoUrl} target="_blank" rel="noopener noreferrer">
               {t.workouts.exercise.watch}

@@ -10,7 +10,7 @@ const DEFAULT_DAYS = [0, 1, 2, 3, 4]
 
 /**
  * Switching the training tab on, and the few facts the plan needs: when it
- * starts, the flight it counts down to, which days the gym is open, and
+ * starts, the target date it counts down to, which days the gym is open, and
  * whether a clinician has cleared jumps. The phase is not set here - it
  * starts at 1 and moves on only when the person confirms a gate.
  */

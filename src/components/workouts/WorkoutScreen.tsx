@@ -7,6 +7,7 @@ import { EXERCISES, type Prescription } from '../../lib/workouts/program'
 import { assessCheckIn, daysToGoal, weekStart } from '../../lib/workouts/schedule'
 import {
   finishStatus,
+  hasAtHomeOption,
   logsFor,
   nextWorkout,
   programState,
@@ -22,6 +23,17 @@ import { CheckInSheet, type CheckInAnswers } from './CheckInSheet'
 import { ExerciseSheet } from './ExerciseSheet'
 
 const SECTIONS: WorkoutSection[] = ['warmUp', 'flexion', 'main']
+
+/** The day the person said they are away from the gym, kept on this device. */
+const AWAY_KEY = 'househero.workouts.awayFromGym'
+
+function readAway(today: string): boolean {
+  try {
+    return localStorage.getItem(AWAY_KEY) === today
+  } catch {
+    return false
+  }
+}
 
 interface Loaded {
   climbs: string[]
@@ -47,6 +59,22 @@ export function WorkoutScreen({ settings }: { settings: WorkoutSettings }) {
   const [open, setOpen] = useState<Prescription | null>(null)
   const [checkingIn, setCheckingIn] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [away, setAway] = useState(() => readAway(today))
+
+  useEffect(() => {
+    setAway(readAway(today))
+  }, [today])
+
+  function toggleAway() {
+    const next = !away
+    setAway(next)
+    try {
+      if (next) localStorage.setItem(AWAY_KEY, today)
+      else localStorage.removeItem(AWAY_KEY)
+    } catch {
+      // Private browsing can refuse storage; the switch still works for this visit.
+    }
+  }
 
   const load = useCallback(async () => {
     setLoadError(false)
@@ -67,7 +95,10 @@ export function WorkoutScreen({ settings }: { settings: WorkoutSettings }) {
     void load()
   }, [load])
 
-  const day = useMemo(() => workoutFor(settings, loaded?.climbs ?? [], today), [settings, loaded, today])
+  const day = useMemo(
+    () => workoutFor(settings, loaded?.climbs ?? [], today, loaded?.session?.session_kind ?? null),
+    [settings, loaded, today],
+  )
   const next = useMemo(
     () => (day.kind ? null : nextWorkout(settings, loaded?.climbs ?? [], today)),
     [day.kind, settings, loaded, today],
@@ -230,7 +261,26 @@ export function WorkoutScreen({ settings }: { settings: WorkoutSettings }) {
           <span>{t.workouts.climbedToday}</span>
         </button>
       )}
-      {state === 'active' && day.climbing && <p className="muted small workout-climb-note">{t.workouts.climbingNote}</p>}
+      {state === 'active' && day.climbing && (
+        <p className="muted small workout-climb-note">
+          {logged && logged.session_kind !== 'D' ? t.workouts.climbAfterLogged : t.workouts.climbingNote}
+        </p>
+      )}
+
+      {day.kind && hasAtHomeOption(day.items) && (
+        <>
+          <button
+            type="button"
+            className={away ? 'toggle-row toggle-row-on' : 'toggle-row'}
+            aria-pressed={away}
+            onClick={toggleAway}
+          >
+            <span className="toggle-row-box" aria-hidden="true" />
+            <span>{t.workouts.awayFromGym}</span>
+          </button>
+          {away && <p className="muted small workout-climb-note">{t.workouts.awayFromGymNote}</p>}
+        </>
+      )}
 
       {state === 'active' && !day.kind && (
         <section className="card">
@@ -258,7 +308,8 @@ export function WorkoutScreen({ settings }: { settings: WorkoutSettings }) {
                 <ul className="workout-list">
                   {items.map(({ prescription }) => {
                     const exercise = EXERCISES[prescription.exercise]
-                    const name = exercise.name[language]
+                    const atHome = away ? exercise.atHome : undefined
+                    const name = (atHome ?? exercise).name[language]
                     const dose = prescription.dose[language]
                     const done = ticked.has(prescription.exercise)
                     return (
@@ -276,6 +327,7 @@ export function WorkoutScreen({ settings }: { settings: WorkoutSettings }) {
                           </span>
                           <span className="workout-item-text">
                             <span className="workout-item-name">{name}</span>
+                            {atHome && <span className="workout-item-tag">{t.workouts.atHomeTag}</span>}
                             <span className="workout-item-dose">{dose}</span>
                           </span>
                         </button>
@@ -310,6 +362,7 @@ export function WorkoutScreen({ settings }: { settings: WorkoutSettings }) {
         <ExerciseSheet
           prescription={open}
           videoUrl={loaded.videos[open.exercise] ?? null}
+          awayFromGym={away}
           onSaveVideo={(url) => saveVideo(open.exercise, url)}
           onRemoveVideo={() => removeVideo(open.exercise)}
           onClose={() => setOpen(null)}

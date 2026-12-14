@@ -153,7 +153,7 @@ describe('the phase calendar', () => {
     expect(shouldTalkToDoctor(start, '2027-02-16', 4)).toBe(false)
   })
 
-  it('counts days to the flight and stops at zero', () => {
+  it('counts days to the target date and stops at zero', () => {
     expect(daysToGoal('2026-12-14', '2027-02-28')).toBe(76)
     expect(daysToGoal('2027-02-28', '2027-02-28')).toBe(0)
     expect(daysToGoal('2027-03-02', '2027-02-28')).toBe(0)
