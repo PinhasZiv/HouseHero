@@ -299,8 +299,9 @@ test('away from the gym, gym exercises switch to their home versions, and it is 
   await expect(page.getByText('נרשם אימון חלקי להיום.')).toBeVisible()
   expect(db.workoutLogs?.map((log) => log.exercise_id)).toEqual(['bike_warmup'])
 
-  // Still away after a reload, the same day.
-  await page.reload()
+  // Still away when the tab is opened again the same day. (The app drops
+  // ?tab from the address once it has read it, so this opens it afresh.)
+  await page.goto('/?tab=workouts')
   await expect(page.getByRole('button', { name: 'אני לא בחדר כושר היום' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('checkbox', { name: /^הליכה מהירה או צעידה במקום/ })).toBeVisible()
 })
