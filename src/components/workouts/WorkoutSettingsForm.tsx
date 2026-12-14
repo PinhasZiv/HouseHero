@@ -64,7 +64,7 @@ export function WorkoutSettingsForm() {
   }
 
   return (
-    <form className="card workout-settings" onSubmit={(event) => void submit(event)}>
+    <form className="card workout-settings" noValidate onSubmit={(event) => void submit(event)}>
       <p className="muted">{t.workouts.settings.intro}</p>
 
       <button
