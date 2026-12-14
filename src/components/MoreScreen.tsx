@@ -7,8 +7,11 @@ import { SettingsScreen, type SettingsPart } from './SettingsScreen'
 import { SpaceScreen, type SpacePart } from './SpaceScreen'
 import { WorkoutSettingsForm } from './workouts/WorkoutSettingsForm'
 import { useWorkouts } from '../state/WorkoutState'
+import { usePlants } from '../state/plants/PlantState'
+import { PlantReminderSettings } from './plants/PlantReminderSettings'
+import { formatTime } from '../lib/format'
 
-type Section = SpacePart | SettingsPart | 'workouts'
+type Section = SpacePart | SettingsPart | 'workouts' | 'plants'
 
 const SPACE_PARTS: SpacePart[] = ['space', 'vacation', 'invite']
 const SETTINGS_PARTS: SettingsPart[] = ['notifications', 'language', 'account']
@@ -22,6 +25,7 @@ export function MoreScreen() {
   const { t, language } = useI18n()
   const { currentSpace, pauses, session, profile } = useApp()
   const workouts = useWorkouts()
+  const plants = usePlants()
   const [section, setSection] = useState<Section | null>(null)
   useBackClose(() => setSection(null), section !== null)
 
@@ -38,6 +42,7 @@ export function MoreScreen() {
     language: t.settings.language,
     account: t.settings.account,
     workouts: t.more.workoutsRow,
+    plants: t.plants.settings.title,
   }
   const details: Partial<Record<Section, string>> = {
     space: currentSpace?.name,
@@ -46,6 +51,7 @@ export function MoreScreen() {
     language: LANGUAGE_NAMES[language],
     account: profile?.email ?? undefined,
     workouts: workouts.enabled ? t.more.workoutsOn : t.more.workoutsOff,
+    plants: profile ? formatTime(profile.plant_reminder_hour ?? 19, profile.plant_reminder_minute ?? 0) : undefined,
   }
 
   if (section) {
@@ -60,6 +66,8 @@ export function MoreScreen() {
         </header>
         {section === 'workouts' ? (
           <WorkoutSettingsForm />
+        ) : section === 'plants' ? (
+          <PlantReminderSettings />
         ) : isSpacePart ? (
           <SpaceScreen part={section as SpacePart} />
         ) : (
@@ -91,7 +99,10 @@ export function MoreScreen() {
       <ul className="menu-list">{SETTINGS_PARTS.map(row)}</ul>
 
       <h2 className="menu-group-title">{t.more.personalTitle}</h2>
-      <ul className="menu-list">{row('workouts')}</ul>
+      <ul className="menu-list">
+        {plants.enabled && row('plants')}
+        {row('workouts')}
+      </ul>
     </div>
   )
 }

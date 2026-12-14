@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module'
 import { expect, test, type Page } from '@playwright/test'
-import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb, type FakeTask } from './support/mockSupabase'
+import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb, type FakePlant, type FakeTask } from './support/mockSupabase'
 
 // Every screen, in both themes, through axe-core's WCAG 2.2 AA rules - and
 // every control big enough to hit with a thumb. Contrast is the one that
@@ -75,6 +75,33 @@ async function open(page: Page, path: string, db: FakeDb = household()) {
   // Let the cards' entrance animation finish: axe measures contrast on what
   // is painted, and a card mid-fade is lighter than it will be.
   await page.waitForTimeout(600)
+}
+
+/** The household with plants in every state, and the plants tab switched on
+ *  for this device (it stays hidden until the move from PlantShare is done). */
+function withPlants(): FakeDb {
+  const db = household()
+  const plant = (id: string, name: string, overrides: Partial<FakePlant>): FakePlant => ({
+    id, space_id: FAKE_SPACE_ID, name, period_days: 7, next_due_date: appToday(), last_watered_date: shift(-7),
+    last_watered_by: FAKE_USER_ID, notes: null, created_by: FAKE_USER_ID, created_at: `${shift(-30)}T09:00:00Z`, ...overrides,
+  })
+  db.plants = [
+    plant('p-late', 'פיקוס', { next_due_date: shift(-2) }),
+    plant('p-due', 'בזיליקום', { period_days: 2, notes: 'חצי כוס' }),
+    plant('p-snoozed', 'נענע', { period_days: 3 }),
+    plant('p-done', 'שרך', { last_watered_date: appToday(), last_watered_by: DANA.id, next_due_date: shift(7) }),
+    plant('p-later', 'קקטוס', { period_days: 30, next_due_date: shift(12) }),
+  ]
+  db.plantSnoozes = new Map([['p-snoozed', new Date(Date.now() + 3 * 3_600_000).toISOString()]])
+  db.plantWaterings = [1, 2, 3, 4].flatMap((n) => [
+    { id: `pw-b${n}`, plant_id: 'p-due', user_id: n % 2 ? FAKE_USER_ID : DANA.id, watered_on: shift(-2 * n), created_at: `${shift(-2 * n)}T16:00:00Z`, prev_next_due_date: shift(-2 * n) },
+  ])
+  return db
+}
+
+async function openPlants(page: Page, path: string) {
+  await page.addInitScript(() => window.localStorage.setItem('househero.plants', 'on'))
+  await open(page, path, withPlants())
 }
 
 async function axeViolations(page: Page) {
@@ -237,6 +264,59 @@ for (const scheme of ['light', 'dark'] as const) {
 
       await page.getByRole('button', { name: 'סיום ובדיקת ברך' }).click()
       await expect(page.getByRole('dialog')).toBeVisible()
+      await page.waitForTimeout(300)
+      expect(await axeViolations(page)).toEqual([])
+      expect(await smallTargets(page)).toEqual([])
+    })
+
+    // The plants tab, moved from PlantShare: every card state on Tonight,
+    // the whole list, and each sheet the tab opens.
+    test('the plants Tonight screen passes WCAG 2.2 AA and has thumb-sized controls', async ({ page }) => {
+      await openPlants(page, '/?tab=plants')
+      await expect(page.locator('.tonight-progress')).toBeVisible()
+      await page.locator('.completed-summary').click()
+      await page.waitForTimeout(300)
+      expect(await axeViolations(page)).toEqual([])
+      expect(await smallTargets(page)).toEqual([])
+    })
+
+    test('the all-plants list passes WCAG 2.2 AA and has thumb-sized controls', async ({ page }) => {
+      await openPlants(page, '/?tab=plants')
+      await page.getByRole('tab', { name: 'כל הצמחים' }).click()
+      await expect(page.locator('.plant-card', { hasText: 'קקטוס' })).toBeVisible()
+      await page.waitForTimeout(300)
+      expect(await axeViolations(page)).toEqual([])
+      expect(await smallTargets(page)).toEqual([])
+    })
+
+    test('the plant history, plant form and plant snooze sheets pass WCAG 2.2 AA', async ({ page }) => {
+      await openPlants(page, '/?tab=plants')
+      await page.locator('.plant-card', { hasText: 'בזיליקום' }).locator('.plant-main').click()
+      await expect(page.locator('.history-row').first()).toBeVisible()
+      await page.waitForTimeout(300)
+      expect(await axeViolations(page)).toEqual([])
+      expect(await smallTargets(page)).toEqual([])
+      await page.keyboard.press('Escape')
+
+      await page.getByRole('button', { name: 'השהיית התזכורת של בזיליקום' }).click()
+      await expect(page.locator('.sheet')).toBeVisible()
+      await page.waitForTimeout(300)
+      expect(await axeViolations(page)).toEqual([])
+      expect(await smallTargets(page)).toEqual([])
+      await page.keyboard.press('Escape')
+
+      await page.getByRole('tab', { name: 'כל הצמחים' }).click()
+      await page.getByRole('button', { name: 'עריכת בזיליקום' }).click()
+      await expect(page.locator('.sheet', { hasText: 'עריכת צמח' })).toBeVisible()
+      await page.waitForTimeout(300)
+      expect(await axeViolations(page)).toEqual([])
+      expect(await smallTargets(page)).toEqual([])
+    })
+
+    test('More › Plant reminder passes WCAG 2.2 AA and has thumb-sized controls', async ({ page }) => {
+      await openPlants(page, '/?tab=more')
+      await page.getByRole('button', { name: 'תזכורת הצמחים' }).click()
+      await expect(page.getByRole('heading', { level: 1, name: 'תזכורת הצמחים' })).toBeVisible()
       await page.waitForTimeout(300)
       expect(await axeViolations(page)).toEqual([])
       expect(await smallTargets(page)).toEqual([])

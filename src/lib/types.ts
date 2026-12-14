@@ -15,6 +15,9 @@ export interface Profile {
   language: Language | null
   lifetime_points: number
   spendable_points: number
+  /** When the one evening plant reminder comes, in `timezone` (0019_plants). */
+  plant_reminder_hour: number
+  plant_reminder_minute: number
 }
 
 export interface Space {

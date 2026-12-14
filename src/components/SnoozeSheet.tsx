@@ -9,8 +9,13 @@ import { ClockIcon } from './Icons'
 
 interface SnoozeSheetProps {
   /** One task for the per-card button, or everything due for the bulk,
-   * notification-triggered picker - both go through the same sheet. */
-  tasks: Task[]
+   * notification-triggered picker - both go through the same sheet. Plants
+   * pass their names as titles. */
+  tasks: Pick<Task, 'title'>[]
+  /** "Tonight at 20:00" and "morning at 08:00" - off for plants, whose
+   *  reminder already comes in the evening (PlantShare offered only these
+   *  three presets and a custom time). */
+  fixedTimes?: boolean
   onConfirm: (until: string) => Promise<void>
   onClose: () => void
 }
@@ -20,7 +25,7 @@ function defaultCustomValue(): string {
   return toDatetimeLocalValue(new Date(Date.now() + 2 * 60 * 60_000))
 }
 
-export function SnoozeSheet({ tasks, onConfirm, onClose }: SnoozeSheetProps) {
+export function SnoozeSheet({ tasks, onConfirm, onClose, fixedTimes = true }: SnoozeSheetProps) {
   const { t } = useI18n()
   const [busy, setBusy] = useState(false)
   const { titleId, dialogProps } = useDialog<HTMLDivElement>(onClose)
@@ -68,7 +73,7 @@ export function SnoozeSheet({ tasks, onConfirm, onClose }: SnoozeSheetProps) {
               {t.snooze.presets[preset.labelKey]}
             </button>
           ))}
-          {fixedTimeSnoozes().map((option) => (
+          {(fixedTimes ? fixedTimeSnoozes() : []).map((option) => (
             <button
               key={option.labelKey}
               type="button"

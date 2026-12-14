@@ -87,6 +87,8 @@ export interface FakeDb {
     language: 'he' | 'en' | null
     lifetime_points: number
     spendable_points: number
+    plant_reminder_hour?: number
+    plant_reminder_minute?: number
   }
   spaces: { id: string; name: string; invite_code: string; created_by: string; created_at: string }[]
   tasks: FakeTask[]
@@ -142,6 +144,36 @@ export interface FakeDb {
   workoutSessions?: FakeWorkoutSession[]
   workoutLogs?: FakeExerciseLog[]
   workoutVideos?: Record<string, string>
+  /** Plants moved from PlantShare - see 0019_plants.sql. */
+  plants?: FakePlant[]
+  plantSnoozes?: Map<string, string> // plant_id -> snoozed_until, this user only
+  /** prev_next_due_date - the due date the watering settled - defaults to
+   *  watered_on itself (on time) when a test does not care about lateness. */
+  plantWaterings?: FakePlantWatering[]
+}
+
+export interface FakePlant {
+  id: string
+  space_id: string
+  name: string
+  period_days: number
+  next_due_date: string
+  last_watered_date: string | null
+  last_watered_by: string | null
+  notes: string | null
+  created_by: string
+  created_at: string
+}
+
+export interface FakePlantWatering {
+  id: string
+  plant_id: string
+  user_id: string
+  watered_on: string
+  created_at: string
+  prev_next_due_date?: string
+  prev_last_watered_date?: string | null
+  prev_last_watered_by?: string | null
 }
 
 export interface FakeWorkoutSettings {
@@ -206,6 +238,8 @@ export function makeFakeDb(overrides?: Partial<FakeDb>): FakeDb {
       language: 'he',
       lifetime_points: 0,
       spendable_points: 0,
+      plant_reminder_hour: 19,
+      plant_reminder_minute: 0,
     },
     spaces: [
       {
@@ -559,6 +593,43 @@ export async function installSupabaseMock(page: Page, db: FakeDb): Promise<void>
         db.spaces = db.spaces.filter((s) => s.id !== spaceId)
         return json(route, null)
       }
+      if (fn === 'mark_plant_watered') {
+        // mark_plant_watered() - see 0019_plants.sql: logs the watering with
+        // what an undo restores, then restarts the period from today.
+        const plant = (db.plants ?? []).find((p) => p.id === body.p_plant)
+        if (!plant) return json(route, { message: 'no_such_plant' }, 400)
+        const today = body.p_today as string
+        const row: FakePlantWatering = {
+          id: `pw-${(db.plantWaterings ?? []).length + 1}-${Date.now()}`,
+          plant_id: plant.id,
+          user_id: db.profile.id,
+          watered_on: today,
+          created_at: new Date().toISOString(),
+          prev_next_due_date: plant.next_due_date,
+          prev_last_watered_date: plant.last_watered_date,
+          prev_last_watered_by: plant.last_watered_by,
+        }
+        db.plantWaterings = [...(db.plantWaterings ?? []), row]
+        plant.next_due_date = addDaysIso(today, plant.period_days)
+        plant.last_watered_date = today
+        plant.last_watered_by = db.profile.id
+        return json(route, wantsSingle ? { ...row, space_id: plant.space_id } : [{ ...row, space_id: plant.space_id }])
+      }
+
+      if (fn === 'undo_last_plant_watering') {
+        // undo_last_plant_watering(): only whoever watered it may undo it.
+        const plant = (db.plants ?? []).find((p) => p.id === body.p_plant)
+        const rows = (db.plantWaterings ?? []).filter((w) => w.plant_id === body.p_plant)
+        if (!plant || rows.length === 0) return json(route, { message: 'nothing_to_undo' }, 400)
+        const last = rows.reduce((a, b) => (a.created_at >= b.created_at ? a : b))
+        if (last.user_id !== db.profile.id) return json(route, { message: 'not_your_watering' }, 400)
+        db.plantWaterings = (db.plantWaterings ?? []).filter((w) => w !== last)
+        plant.next_due_date = last.prev_next_due_date ?? plant.next_due_date
+        plant.last_watered_date = last.prev_last_watered_date ?? null
+        plant.last_watered_by = last.prev_last_watered_by ?? null
+        return json(route, wantsSingle ? plant : [plant])
+      }
+
       return json(route, { message: `unmocked rpc: ${fn}` }, 404)
     }
 
@@ -762,6 +833,74 @@ export async function installSupabaseMock(page: Page, db: FakeDb): Promise<void>
     }
 
     if (table === 'reward_redemptions' && method === 'GET') return json(route, db.redemptions)
+
+    if (table === 'plants') {
+      db.plants = db.plants ?? []
+      if (method === 'GET') return json(route, db.plants)
+      if (method === 'POST') {
+        const body = request.postDataJSON() as Partial<FakePlant>
+        const plant: FakePlant = {
+          id: `plant-${db.plants.length + 1}-${Date.now()}`,
+          last_watered_date: null,
+          last_watered_by: null,
+          notes: null,
+          created_at: new Date().toISOString(),
+          ...body,
+        } as FakePlant
+        db.plants.push(plant)
+        return json(route, wantsSingle ? plant : [plant], 201)
+      }
+      if (method === 'PATCH') {
+        const plant = db.plants.find((p) => p.id === eqValue(url, 'id'))
+        if (!plant) return json(route, { message: 'no_such_plant' }, 404)
+        Object.assign(plant, request.postDataJSON() as Record<string, unknown>)
+        return json(route, wantsSingle ? plant : [plant])
+      }
+      if (method === 'DELETE') {
+        const id = eqValue(url, 'id')
+        db.plants = db.plants.filter((p) => p.id !== id)
+        db.plantWaterings = (db.plantWaterings ?? []).filter((w) => w.plant_id !== id)
+        db.plantSnoozes?.delete(id ?? '')
+        return json(route, [])
+      }
+    }
+
+    if (table === 'plant_snoozes') {
+      db.plantSnoozes = db.plantSnoozes ?? new Map()
+      if (method === 'GET') {
+        const rows = [...db.plantSnoozes.entries()].map(([plant_id, snoozed_until]) => ({ plant_id, snoozed_until }))
+        return json(route, rows)
+      }
+      if (method === 'POST') {
+        const body = request.postDataJSON() as { plant_id: string; snoozed_until: string } | { plant_id: string; snoozed_until: string }[]
+        for (const row of Array.isArray(body) ? body : [body]) db.plantSnoozes.set(row.plant_id, row.snoozed_until)
+        return json(route, [], 201)
+      }
+      if (method === 'DELETE') {
+        const plantId = eqValue(url, 'plant_id')
+        if (plantId) db.plantSnoozes.delete(plantId)
+        return json(route, [])
+      }
+    }
+
+    if (table === 'plant_waterings' && method === 'GET') {
+      const all = db.plantWaterings ?? []
+      const spaceId = eqValue(url, 'space_id')
+      if (spaceId) {
+        // fetchSpaceWaterings(): every watering of the home's plants.
+        const rows = all
+          .filter((row) => (db.plants ?? []).find((p) => p.id === row.plant_id)?.space_id === spaceId)
+          .map((row) => ({ plant_id: row.plant_id, watered_on: row.watered_on, prev_next_due_date: row.prev_next_due_date ?? row.watered_on }))
+          .sort((a, b) => b.watered_on.localeCompare(a.watered_on))
+        return json(route, rows)
+      }
+      const plantId = eqValue(url, 'plant_id')
+      const rows = all
+        .filter((row) => row.plant_id === plantId)
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .map((row) => ({ ...row, prev_next_due_date: row.prev_next_due_date ?? row.watered_on }))
+      return json(route, rows)
+    }
 
     if (table === 'push_subscriptions') return json(route, [])
 
