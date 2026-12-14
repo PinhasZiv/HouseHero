@@ -202,6 +202,22 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(await smallTargets(page)).toEqual([])
     })
 
+    test('the by-date and whole-plan views pass WCAG 2.2 AA and have thumb-sized controls', async ({ page }) => {
+      await open(page, '/?tab=workouts', training())
+      await page.getByRole('button', { name: 'לפי תאריך' }).click()
+      await expect(page.locator('.workout-day-preview')).toBeVisible()
+      await page.waitForTimeout(300)
+      expect(await axeViolations(page)).toEqual([])
+      expect(await smallTargets(page)).toEqual([])
+
+      await page.getByRole('button', { name: 'כל התוכנית' }).click()
+      await page.locator('.workout-session-details summary').first().click()
+      await expect(page.locator('.workout-session-details[open] .workout-item').first()).toBeVisible()
+      await page.waitForTimeout(300)
+      expect(await axeViolations(page)).toEqual([])
+      expect(await smallTargets(page)).toEqual([])
+    })
+
     test('the exercise details and the knee check pass WCAG 2.2 AA and have thumb-sized controls', async ({ page }) => {
       await open(page, '/?tab=workouts', training())
       await page.locator('.workout-info').first().click()
