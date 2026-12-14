@@ -8,3 +8,7 @@ verify_jwt = false
 # The test button is called by a signed-in person, so the JWT is the auth.
 [functions.send-test]
 verify_jwt = true
+
+# The evening plant reminder, called by pg_cron like send-reminders.
+[functions.send-plant-reminders]
+verify_jwt = false

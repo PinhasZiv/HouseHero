@@ -149,8 +149,10 @@ self.addEventListener('push', (event) => {
   const title = payload.title || 'יש משימה שמחכה'
   // A notification that points at a tab (a reward request, the weekly
   // summary) is news, not a due task: nothing to snooze, nothing to keep
-  // pinned to the tray.
-  const informational = Boolean(payload.test || payload.tab)
+  // pinned to the tray. The plant reminder is the exception: it is a list of
+  // plants due tonight, so it keeps Snooze and stays until dealt with, as it
+  // did in PlantShare.
+  const informational = Boolean(payload.test || (payload.tab && payload.tab !== 'plants'))
   const labels = ACTION_LABELS[payload.lang] || ACTION_LABELS.he
   const options = {
     body: payload.body || '',
