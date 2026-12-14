@@ -32,7 +32,7 @@ interface PlantContextValue {
 const PlantContext = createContext<PlantContextValue | null>(null)
 
 /**
- * The plants that moved here from PlantShare. Self-contained like workouts:
+ * The plants that moved here from PlantShare. Self-contained:
  * while the tab is off (lib/plants/flag.ts) it fetches nothing and opens no
  * realtime channel, so the rest of HouseHero behaves exactly as before.
  */

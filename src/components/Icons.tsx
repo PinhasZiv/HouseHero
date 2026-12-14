@@ -169,18 +169,6 @@ export function DotsIcon({ size = 20 }: IconProps) {
   )
 }
 
-/** The training tab: a dumbbell. */
-export function DumbbellIcon({ size = 20 }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M7 12h10" />
-      <rect x="3.5" y="8" width="3.5" height="8" rx="1" />
-      <rect x="17" y="8" width="3.5" height="8" rx="1" />
-      <path d="M2 10.5v3M22 10.5v3" />
-    </svg>
-  )
-}
-
 /** The plants tab: the same leaf as PlantShare's mark, drawn as a line icon. */
 export function LeafIcon({ size = 20 }: IconProps) {
   return (

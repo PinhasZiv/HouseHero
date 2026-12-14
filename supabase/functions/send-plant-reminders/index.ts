@@ -17,7 +17,7 @@
 //           snooze runs out.
 //
 // It is its own function rather than a part of send-reminders, so moving the
-// plant reminder over never redeploys the task and workout reminders.
+// plant reminder over never redeploys the task reminders.
 //
 // The decisions themselves are pure functions in _shared/plantReminders.ts
 // and _shared/plantSnoozeResend.ts, unit tested there.
