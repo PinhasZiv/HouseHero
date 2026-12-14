@@ -143,6 +143,22 @@ export function hasAtHomeOption(items: readonly WorkoutItem[]): boolean {
   return items.some((item) => EXERCISES[item.prescription.exercise].atHome !== undefined)
 }
 
+/** A settings form's reminder field ("07:30", or "" for none) from the stored hour and minute. */
+export function reminderField(hour: number | null, minute: number): string {
+  if (hour === null) return ''
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+}
+
+/** The stored hour and minute from a reminder field; an empty field is no reminder. */
+export function parseReminderField(value: string): { reminder_hour: number | null; reminder_minute: number } {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim())
+  if (!match) return { reminder_hour: null, reminder_minute: 0 }
+  const hour = Number(match[1])
+  const minute = Number(match[2])
+  if (hour > 23 || minute > 59) return { reminder_hour: null, reminder_minute: 0 }
+  return { reminder_hour: hour, reminder_minute: minute }
+}
+
 export type SettingsProblem = 'goalMissing' | 'goalBeforeStart' | 'noDays' | null
 
 /** Why a settings form cannot be saved yet, or null when it can. */

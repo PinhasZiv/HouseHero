@@ -327,6 +327,37 @@ test('a climb marked after a logged strength session keeps that session', async 
   expect(db.workoutClimbs).toEqual([appToday()])
 })
 
+test('a reminder time is picked in the settings, and clearing it turns the reminder off', async ({ page }) => {
+  const db = makeFakeDb({ workoutSettings: settings() })
+  await seed(page, db)
+  await page.goto('/?tab=more')
+  await page.getByRole('button', { name: /אימון לסקי/ }).click()
+
+  const time = page.getByLabel('שעת תזכורת לאימון')
+  await expect(time).toHaveValue('')
+  await expect(page.getByText('בלי שעה לא נשלחת תזכורת.', { exact: false })).toBeVisible()
+
+  await time.fill('07:30')
+  await expect(page.getByText('ועוד אחת ב-20:00 אם האימון עוד לא סומן', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'שמירה' }).click()
+  await expect(page.getByText('ההגדרות נשמרו')).toBeVisible()
+  expect(db.workoutSettings).toMatchObject({ reminder_hour: 7, reminder_minute: 30 })
+
+  await time.fill('')
+  await page.getByRole('button', { name: 'שמירה' }).click()
+  await expect(page.getByText('ההגדרות נשמרו').last()).toBeVisible()
+  await expect.poll(() => db.workoutSettings?.reminder_hour ?? null).toBeNull()
+  expect(db.workoutSettings?.reminder_minute).toBe(0)
+})
+
+test('a saved reminder time shows in the settings', async ({ page }) => {
+  const db = makeFakeDb({ workoutSettings: settings({ reminder_hour: 18, reminder_minute: 5 }) })
+  await seed(page, db)
+  await page.goto('/?tab=more')
+  await page.getByRole('button', { name: /אימון לסקי/ }).click()
+  await expect(page.getByLabel('שעת תזכורת לאימון')).toHaveValue('18:05')
+})
+
 test('before the start date the tab says when the program begins', async ({ page }) => {
   const db = makeFakeDb({ workoutSettings: settings({ program_start: shift(3), phase_started_on: shift(3) }) })
   await seed(page, db)

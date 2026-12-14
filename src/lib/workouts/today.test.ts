@@ -6,6 +6,8 @@ import {
   hasAtHomeOption,
   isVideoUrl,
   logsFor,
+  parseReminderField,
+  reminderField,
   nextWorkout,
   programState,
   setsOf,
@@ -180,5 +182,29 @@ describe('hasAtHomeOption', () => {
 
   it('is false for a rest day', () => {
     expect(hasAtHomeOption(workoutFor(settings(), [], '2026-12-18').items)).toBe(false)
+  })
+})
+
+describe('the reminder time field', () => {
+  it('shows a stored time as HH:MM, and nothing when no time was picked', () => {
+    expect(reminderField(7, 5)).toBe('07:05')
+    expect(reminderField(19, 30)).toBe('19:30')
+    expect(reminderField(null, 0)).toBe('')
+  })
+
+  it('reads the field back, and an empty or broken field is no reminder', () => {
+    expect(parseReminderField('07:05')).toEqual({ reminder_hour: 7, reminder_minute: 5 })
+    expect(parseReminderField('00:00')).toEqual({ reminder_hour: 0, reminder_minute: 0 })
+    expect(parseReminderField('')).toEqual({ reminder_hour: null, reminder_minute: 0 })
+    expect(parseReminderField('25:00')).toEqual({ reminder_hour: null, reminder_minute: 0 })
+    expect(parseReminderField('7')).toEqual({ reminder_hour: null, reminder_minute: 0 })
+  })
+
+  it('round-trips every minute of the day', () => {
+    for (let hour = 0; hour < 24; hour += 1) {
+      for (const minute of [0, 15, 59]) {
+        expect(parseReminderField(reminderField(hour, minute))).toEqual({ reminder_hour: hour, reminder_minute: minute })
+      }
+    }
   })
 })
