@@ -36,6 +36,7 @@ import {
 } from '../_shared/weeklyReport.ts'
 import { sendPush, type PushTarget } from '../_shared/webpush.ts'
 import { composeWorkoutReminder, workoutReminderDue, type WorkoutReminderSettings } from '../_shared/workoutReminders.ts'
+import { weekStart, type DayRecord } from '../_shared/workoutSchedule.ts'
 
 interface Profile {
   id: string
@@ -628,15 +629,15 @@ Deno.serve(async (request) => {
     }
   }
 
-  // The personal workout tab (0017/0018): the session's own reminder at the
-  // time the person picked, and an evening nudge if nothing is logged yet.
-  // Only for people who switched the tab on and picked a time. Its own
-  // tables, so a project that has not run 0017 yet just skips this part.
+  // The personal workout tab (0017/0018): a fixed 09:15 reminder on every
+  // training day, one at the time the person picked if they did, and an
+  // evening nudge if nothing is logged yet. Only for people who switched the
+  // tab on. Its own tables, so a project that has not run 0017 yet just skips
+  // this part.
   const workoutSettings = await admin
     .from('workout_settings')
     .select('user_id, enabled, program_start, goal_date, phase, reminder_hour, reminder_minute, training_days')
     .eq('enabled', true)
-    .not('reminder_hour', 'is', null)
   if (workoutSettings.error) {
     console.error('loading workout settings failed', workoutSettings.error.message)
   } else {
@@ -655,26 +656,32 @@ Deno.serve(async (request) => {
           .in('user_id', userIds)
           .gte('climbed_on', addDays(utcToday, -8))
           .lte('climbed_on', addDays(utcToday, 8)),
+        // The whole week so far: a missed session moves to the next free day.
         admin
           .from('workout_sessions')
-          .select('user_id, session_on')
+          .select('user_id, session_on, status')
           .in('user_id', userIds)
-          .gte('session_on', addDays(utcToday, -1))
+          .gte('session_on', addDays(utcToday, -8))
           .lte('session_on', addDays(utcToday, 1)),
       ])
       if (climbs.error || sessions.error) {
         console.error('loading workout days failed', (climbs.error ?? sessions.error)?.message)
       } else {
         const climbRows = (climbs.data ?? []) as { user_id: string; climbed_on: string }[]
-        const sessionRows = (sessions.data ?? []) as { user_id: string; session_on: string }[]
+        const sessionRows = (sessions.data ?? []) as { user_id: string; session_on: string; status: DayRecord['status'] }[]
         for (const row of candidates) {
           const profile = profilesById.get(row.user_id)
           if (!profile) continue
           const localDate = todayIn(profile.timezone, now)
+          const ownSessions = sessionRows.filter((session) => session.user_id === row.user_id)
+          const from = weekStart(localDate)
           const due = workoutReminderDue({
             settings: row,
             climbDates: climbRows.filter((climb) => climb.user_id === row.user_id).map((climb) => climb.climbed_on),
-            logged: sessionRows.some((session) => session.user_id === row.user_id && session.session_on === localDate),
+            logged: ownSessions.some((session) => session.session_on === localDate),
+            records: ownSessions
+              .filter((session) => session.session_on >= from && session.session_on < localDate)
+              .map((session) => ({ date: session.session_on, status: session.status })),
             localDate,
             localMinutes: minutesOfDayIn(profile.timezone, now),
             windowMinutes: WINDOW_MINUTES,
@@ -702,7 +709,7 @@ Deno.serve(async (request) => {
               body,
               lang: language,
               dir: language === 'he' ? 'rtl' : 'ltr',
-              // One tag a day: the evening nudge replaces the morning one.
+              // One tag a day: a later reminder replaces the earlier one.
               tag: `househero-workout-${localDate}`,
               tab: 'workouts',
             },

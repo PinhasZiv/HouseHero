@@ -97,6 +97,40 @@ describe('workoutFor', () => {
   })
 })
 
+describe('a missed session on the screen', () => {
+  it('moves a missed Sunday to Monday, and leaves the week alone without a log to go by', () => {
+    expect(workoutFor(settings(), [], '2026-12-14', null, { today: '2026-12-14', records: [] }).kind).toBe('A')
+    expect(workoutFor(settings(), [], '2026-12-14').kind).toBe('D')
+  })
+
+  it('keeps the week when Sunday was done or partly done', () => {
+    const history = (status: 'done' | 'partial' | 'skipped') => ({
+      today: '2026-12-14',
+      records: [{ date: '2026-12-13', status }],
+    })
+    expect(workoutFor(settings(), [], '2026-12-14', null, history('done')).kind).toBe('D')
+    expect(workoutFor(settings(), [], '2026-12-14', null, history('partial')).kind).toBe('D')
+    expect(workoutFor(settings(), [], '2026-12-14', null, history('skipped')).kind).toBe('A')
+  })
+
+  it('turns Friday into a training day when Thursday was missed', () => {
+    const records = ['2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16'].map((date) => ({
+      date,
+      status: 'done' as const,
+    }))
+    expect(workoutFor(settings(), [], '2026-12-18', null, { today: '2026-12-18', records }).kind).toBe('C')
+  })
+
+  it('does not move today\'s session before the day is over', () => {
+    const records = ['2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16'].map((date) => ({
+      date,
+      status: 'done' as const,
+    }))
+    expect(workoutFor(settings(), [], '2026-12-17', null, { today: '2026-12-17', records }).kind).toBe('C')
+    expect(nextWorkout(settings(), [], '2026-12-17', records)?.date).toBe('2026-12-20')
+  })
+})
+
 describe('nextWorkout', () => {
   it('finds Sunday after a Friday rest day', () => {
     expect(nextWorkout(settings(), [], '2026-12-18')?.date).toBe('2026-12-20')

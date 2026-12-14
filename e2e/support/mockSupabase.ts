@@ -799,8 +799,17 @@ export async function installSupabaseMock(page: Page, db: FakeDb): Promise<void>
     if (table === 'workout_sessions') {
       db.workoutSessions ??= []
       if (method === 'GET') {
-        const date = eqValue(url, 'session_on')
-        return json(route, db.workoutSessions.filter((row) => !date || row.session_on === date))
+        // fetchSession(): ?session_on=eq.<date>; fetchDayRecords(): gte and lt.
+        const filters = url.searchParams.getAll('session_on')
+        const keep = (day: string) =>
+          filters.every((filter) => {
+            const [op, value] = [filter.slice(0, filter.indexOf('.')), filter.slice(filter.indexOf('.') + 1)]
+            if (op === 'eq') return day === value
+            if (op === 'gte') return day >= value
+            if (op === 'lt') return day < value
+            return true
+          })
+        return json(route, db.workoutSessions.filter((row) => keep(row.session_on)))
       }
       if (method === 'POST') {
         const body = request.postDataJSON() as Omit<FakeWorkoutSession, 'id'> & { user_id?: string }

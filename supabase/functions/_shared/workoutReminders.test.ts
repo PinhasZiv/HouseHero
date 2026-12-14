@@ -27,6 +27,7 @@ const input = (overrides: Partial<WorkoutReminderInput> = {}): WorkoutReminderIn
   settings: settings(),
   climbDates: [],
   logged: false,
+  records: [],
   localDate: '2026-12-13',
   localMinutes: at(7, 30),
   windowMinutes: 60,
@@ -64,19 +65,64 @@ describe('workoutReminderDue', () => {
     expect(workoutReminderDue(input({ settings: sixPm, localMinutes: at(20) }))).toEqual({ slot: 'evening', session: 'A' })
   })
 
-  it('never sends at a guessed hour: no time picked, no reminder', () => {
-    const none = settings({ reminder_hour: null })
-    expect(workoutReminderDue(input({ settings: none, localMinutes: at(7, 30) }))).toBeNull()
-    expect(workoutReminderDue(input({ settings: none, localMinutes: at(20) }))).toBeNull()
+  it('sends the fixed 9:15 reminder too, on top of their own time', () => {
+    expect(workoutReminderDue(input({ localMinutes: at(9, 15) }))).toEqual({ slot: 'fixed', session: 'A' })
+    expect(workoutReminderDue(input({ localMinutes: at(10, 14) }))).toEqual({ slot: 'fixed', session: 'A' })
+    expect(workoutReminderDue(input({ localMinutes: at(9, 14) }))).toBeNull()
+    expect(workoutReminderDue(input({ localMinutes: at(10, 15) }))).toBeNull()
+    expect(workoutReminderDue(input({ logged: true, localMinutes: at(9, 15) }))).toBeNull()
   })
 
-  it('sends nothing on a rest day: Friday and Saturday by default', () => {
-    expect(workoutReminderDue(input({ localDate: '2026-12-18' }))).toBeNull()
-    expect(workoutReminderDue(input({ localDate: '2026-12-19', localMinutes: at(20) }))).toBeNull()
+  it('leaves the fixed one out when their own time is within an hour of 9:15', () => {
+    const nine = settings({ reminder_hour: 9, reminder_minute: 0 })
+    expect(workoutReminderDue(input({ settings: nine, localMinutes: at(9, 15) }))).toEqual({ slot: 'start', session: 'A' })
+    expect(workoutReminderDue(input({ settings: nine, localMinutes: at(10) }))).toBeNull()
+    const ten = settings({ reminder_hour: 10, reminder_minute: 0 })
+    expect(workoutReminderDue(input({ settings: ten, localMinutes: at(9, 15) }))).toBeNull()
+    expect(workoutReminderDue(input({ settings: ten, localMinutes: at(10) }))).toEqual({ slot: 'start', session: 'A' })
+    const eleven = settings({ reminder_hour: 11, reminder_minute: 0 })
+    expect(workoutReminderDue(input({ settings: eleven, localMinutes: at(9, 15) }))).toEqual({ slot: 'fixed', session: 'A' })
+  })
+
+  it('with no time picked, still sends the 9:15 and 20:00 reminders', () => {
+    const none = settings({ reminder_hour: null })
+    expect(workoutReminderDue(input({ settings: none, localMinutes: at(7, 30) }))).toBeNull()
+    expect(workoutReminderDue(input({ settings: none, localMinutes: at(9, 15) }))).toEqual({ slot: 'fixed', session: 'A' })
+    expect(workoutReminderDue(input({ settings: none, localMinutes: at(20) }))).toEqual({ slot: 'evening', session: 'A' })
+  })
+
+  it('reminds on the day a missed session moved to', () => {
+    // Sunday's A was missed, so Monday holds A and Friday becomes a training day.
+    expect(workoutReminderDue(input({ localDate: '2026-12-14', localMinutes: at(9, 15) }))).toEqual({
+      slot: 'fixed',
+      session: 'A',
+    })
+    const doneThroughWed = ['2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16'].map((date) => ({
+      date,
+      status: 'done' as const,
+    }))
+    expect(
+      workoutReminderDue(input({ localDate: '2026-12-18', localMinutes: at(9, 15), records: doneThroughWed })),
+    ).toEqual({ slot: 'fixed', session: 'C' })
+    const doneAll = [...doneThroughWed, { date: '2026-12-17', status: 'done' as const }]
+    expect(workoutReminderDue(input({ localDate: '2026-12-18', localMinutes: at(9, 15), records: doneAll }))).toBeNull()
+  })
+
+  it('sends nothing on a rest day: Friday and Saturday by default, when the week was done', () => {
+    const records = ['2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17'].map((date) => ({
+      date,
+      status: 'done' as const,
+    }))
+    expect(workoutReminderDue(input({ localDate: '2026-12-18', records }))).toBeNull()
+    expect(workoutReminderDue(input({ localDate: '2026-12-19', localMinutes: at(20), records }))).toBeNull()
   })
 
   it('names the balance session on a climbing day', () => {
-    expect(workoutReminderDue(input({ localDate: '2026-12-15', climbDates: ['2026-12-15'] }))).toEqual({
+    const records = [
+      { date: '2026-12-13', status: 'done' as const },
+      { date: '2026-12-14', status: 'done' as const },
+    ]
+    expect(workoutReminderDue(input({ localDate: '2026-12-15', climbDates: ['2026-12-15'], records }))).toEqual({
       slot: 'start',
       session: 'D',
     })
@@ -90,9 +136,15 @@ describe('workoutReminderDue', () => {
 })
 
 describe('plannedSession', () => {
-  it('follows the same week as the training screen', () => {
+  it('follows the same week as the training screen when every session was done', () => {
     const week = ['2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19']
-    expect(week.map((date) => plannedSession(settings(), [], date))).toEqual(['A', 'D', 'B', 'D', 'C', null, null])
+    const records = week.map((date) => ({ date, status: 'done' as const }))
+    expect(week.map((date) => plannedSession(settings(), [], date, records))).toEqual(['A', 'D', 'B', 'D', 'C', null, null])
+  })
+
+  it('moves a missed session the same way the screen does', () => {
+    expect(plannedSession(settings(), [], '2026-12-14', [{ date: '2026-12-13', status: 'skipped' }])).toBe('A')
+    expect(plannedSession(settings(), [], '2026-12-14', [{ date: '2026-12-13', status: 'done' }])).toBe('D')
   })
 
   it('ignores a phase outside 1 to 5', () => {
@@ -104,6 +156,7 @@ describe('composeWorkoutReminder', () => {
   it('names the session in both languages', () => {
     expect(composeWorkoutReminder({ slot: 'start', session: 'A' }, 'he').title).toBe('האימון של היום: אימון כוח A')
     expect(composeWorkoutReminder({ slot: 'start', session: 'D' }, 'en').title).toBe("Today's session: Balance and mobility")
+    expect(composeWorkoutReminder({ slot: 'fixed', session: 'A' }, 'he').title).toBe('האימון של היום: אימון כוח A')
     expect(composeWorkoutReminder({ slot: 'evening', session: 'B' }, 'he')).toEqual({
       title: 'האימון של היום עוד לא סומן',
       body: 'אימון כוח B. אם עשית אותו או דילגת, אפשר לסמן את זה עכשיו.',
@@ -111,7 +164,7 @@ describe('composeWorkoutReminder', () => {
   })
 
   it('carries no medical detail and no link', () => {
-    for (const slot of ['start', 'evening'] as const) {
+    for (const slot of ['fixed', 'start', 'evening'] as const) {
       for (const language of ['he', 'en'] as const) {
         const { title, body } = composeWorkoutReminder({ slot, session: 'C' }, language)
         expect(`${title} ${body}`).not.toMatch(/https?:|MRI|ACL|menisc|כאב|pain/i)
@@ -131,7 +184,13 @@ describe('send-reminders wiring', () => {
     expect(source.indexOf("tab: 'workouts'")).toBeGreaterThan(claim)
   })
 
-  it('only looks at people who switched the tab on and picked a time', () => {
-    expect(source).toMatch(/from\('workout_settings'\)[\s\S]{0,200}\.eq\('enabled', true\)[\s\S]{0,80}\.not\('reminder_hour', 'is', null\)/)
+  it('looks at everyone who switched the tab on, with or without a time of their own', () => {
+    expect(source).toMatch(/from\('workout_settings'\)[\s\S]{0,200}\.eq\('enabled', true\)/)
+    expect(source).not.toMatch(/\.not\('reminder_hour', 'is', null\)/)
+  })
+
+  it('passes this week\'s log in, so a missed session moves the same way as on the screen', () => {
+    expect(source).toMatch(/\.select\('user_id, session_on, status'\)/)
+    expect(source).toMatch(/workoutReminderDue\(\{[\s\S]{0,600}records:/)
   })
 })

@@ -218,6 +218,34 @@ test('a day off the training days is a rest day that names the next session', as
   await expect(page.locator('.workout-item')).toHaveCount(0)
 })
 
+test('a session missed yesterday moves to today, and one done yesterday leaves today a rest day', async ({ page }) => {
+  // The move stays inside the week, so there is nothing to move on a Sunday.
+  test.skip(todayDow() === 0, 'yesterday was last week')
+  const yesterday = shift(-1)
+  const db = makeFakeDb({
+    workoutSettings: settings({ program_start: yesterday, phase_started_on: yesterday, training_days: [todayDow() - 1] }),
+  })
+  await seed(page, db)
+  await page.goto('/?tab=workouts')
+  await expect(page.getByRole('heading', { name: 'אימון כוח A' })).toBeVisible()
+
+  db.workoutSessions = [
+    {
+      id: 'ws-yesterday',
+      session_on: yesterday,
+      session_kind: 'A',
+      phase: 1,
+      status: 'done',
+      pain: 0,
+      new_swelling: false,
+      gave_way: false,
+      note: null,
+    },
+  ]
+  await page.goto('/?tab=workouts')
+  await expect(page.getByRole('heading', { name: 'היום יום מנוחה' })).toBeVisible()
+})
+
 test('an exercise opens its details, and a physio video link is kept for it', async ({ page }) => {
   const db = makeFakeDb(balanceDay())
   await seed(page, db)
@@ -327,7 +355,7 @@ test('a climb marked after a logged strength session keeps that session', async 
   expect(db.workoutClimbs).toEqual([appToday()])
 })
 
-test('a reminder time is picked in the settings, and clearing it turns the reminder off', async ({ page }) => {
+test('a reminder time is picked in the settings, and clearing it leaves only the fixed reminders', async ({ page }) => {
   const db = makeFakeDb({ workoutSettings: settings() })
   await seed(page, db)
   await page.goto('/?tab=more')
@@ -335,10 +363,10 @@ test('a reminder time is picked in the settings, and clearing it turns the remin
 
   const time = page.getByLabel('שעת תזכורת לאימון')
   await expect(time).toHaveValue('')
-  await expect(page.getByText('בלי שעה לא נשלחת תזכורת.', { exact: false })).toBeVisible()
+  await expect(page.getByText('בימי אימון תגיע התראה ב-9:15, ועוד אחת ב-20:00', { exact: false })).toBeVisible()
 
   await time.fill('07:30')
-  await expect(page.getByText('ועוד אחת ב-20:00 אם האימון עוד לא סומן', { exact: false })).toBeVisible()
+  await expect(page.getByText('ב-9:15 וגם בשעה הזאת, ועוד אחת ב-20:00', { exact: false })).toBeVisible()
   await page.getByRole('button', { name: 'שמירה' }).click()
   await expect(page.getByText('ההגדרות נשמרו')).toBeVisible()
   expect(db.workoutSettings).toMatchObject({ reminder_hour: 7, reminder_minute: 30 })

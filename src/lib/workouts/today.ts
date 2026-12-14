@@ -4,7 +4,7 @@
 
 import { addDays } from '../taskDue'
 import { EXERCISES, FLEXION, WARM_UP, sessionPlan, type Localized, type Prescription } from './program'
-import { WEEK_SHAPES, planWeek, type Phase, type SessionKind } from './schedule'
+import { WEEK_SHAPES, planWeekWithHistory, weekStart, type DayRecord, type Phase, type SessionKind } from './schedule'
 
 /** A row of workout_settings (0017_workouts.sql). */
 export interface WorkoutSettings {
@@ -59,6 +59,15 @@ export interface DayWorkout {
   note?: Localized
 }
 
+/**
+ * What this week's log says, for moving a missed session to the next free
+ * day. `today` is the person's own today: only days before it can be missed.
+ */
+export interface LoggedWeek {
+  today: string
+  records: readonly DayRecord[]
+}
+
 /** Where the program stands on `today`: not begun, running, or over. */
 export function programState(settings: Pick<WorkoutSettings, 'program_start' | 'goal_date'>, today: string): 'before' | 'active' | 'after' {
   if (today < settings.program_start) return 'before'
@@ -70,13 +79,15 @@ export function programState(settings: Pick<WorkoutSettings, 'program_start' | '
  * The session for `date`, with every exercise in the order it is done:
  * warm-up, flexion work, then the session's own list. A rest day, or a day
  * outside the program, has no items. `loggedKind` is the kind of a session
- * already logged that day, if there is one.
+ * already logged that day, if there is one. With `history`, a session missed
+ * earlier this week moves to the next free day (see trainingDaysAfterMisses).
  */
 export function workoutFor(
   settings: WorkoutSettings,
   climbDates: readonly string[],
   date: string,
   loggedKind: SessionKind | null = null,
+  history: LoggedWeek | null = null,
 ): DayWorkout {
   const climbing = climbDates.includes(date)
   if (programState(settings, date) !== 'active') return { date, kind: null, climbing, items: [] }
@@ -84,12 +95,18 @@ export function workoutFor(
   // A session already logged for the day keeps its own list: a climb marked
   // afterwards (say, at the wall that evening) changes the plan for the rest
   // of the week, not what was already done.
-  const week = planWeek({
-    date,
-    shape: WEEK_SHAPES[settings.phase],
-    trainingDays: settings.training_days,
-    climbDates,
-  })
+  const week = planWeekWithHistory(
+    {
+      date,
+      shape: WEEK_SHAPES[settings.phase],
+      trainingDays: settings.training_days,
+      climbDates,
+    },
+    // With no log to go by, no day counts as missed.
+    history
+      ? { today: history.today, programStart: settings.program_start, records: history.records }
+      : { today: weekStart(date), programStart: settings.program_start, records: [] },
+  )
   const kind = loggedKind ?? week.days.find((day) => day.date === date)?.session ?? null
   const plan = kind ? sessionPlan(settings.phase, kind, settings.jumps_cleared) : null
   if (!kind || !plan) return { date, kind: null, climbing, items: [] }
@@ -103,9 +120,15 @@ export function workoutFor(
 }
 
 /** The next day after `today`, within two weeks, that has a session. */
-export function nextWorkout(settings: WorkoutSettings, climbDates: readonly string[], today: string): DayWorkout | null {
+export function nextWorkout(
+  settings: WorkoutSettings,
+  climbDates: readonly string[],
+  today: string,
+  records: readonly DayRecord[] | null = null,
+): DayWorkout | null {
+  const history = records ? { today, records } : null
   for (let i = 1; i <= 14; i += 1) {
-    const day = workoutFor(settings, climbDates, addDays(today, i))
+    const day = workoutFor(settings, climbDates, addDays(today, i), null, history)
     if (day.kind) return day
   }
   return null
