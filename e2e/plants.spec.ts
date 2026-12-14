@@ -104,7 +104,7 @@ test.describe('managing plants', () => {
     await page.getByRole('button', { name: 'עריכת פיקוס' }).click()
     const edit = page.locator('.sheet', { hasText: 'עריכת צמח' })
     await edit.getByLabel('שם', { exact: true }).fill('פיקוס בסלון')
-    await edit.getByRole('button', { name: 'פעם בשבוע' }).click()
+    await edit.getByRole('button', { name: 'פעם בשבוע', exact: true }).click()
     await edit.getByRole('button', { name: 'שמירה' }).click()
     await expect(edit).toBeHidden()
     await expect(page.locator('.plant-card', { hasText: 'פיקוס בסלון' })).toBeVisible()

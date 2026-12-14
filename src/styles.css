@@ -1887,7 +1887,9 @@ text.anim-limit { fill: var(--gold); font-size: 5px; font-weight: 700; }
 
 .plant-due { border-inline-start: 4px solid var(--accent); }
 
-.plant-watered_today .plant-main { opacity: 0.62; }
+/* Only the name fades: who watered it is small muted text already, and
+   fading it too drops it below readable contrast. */
+.plant-watered_today .plant-headline { opacity: 0.62; }
 
 .plant-checkbox {
   display: flex;

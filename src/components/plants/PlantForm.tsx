@@ -73,7 +73,9 @@ export function PlantForm({ today, existing, onCancel, onSave, onDelete }: Plant
   return (
     <>
       <div className="sheet-backdrop" onClick={onCancel} role="presentation">
-        <form className="sheet" {...dialogProps} onClick={(event) => event.stopPropagation()} onSubmit={save}>
+        {/* noValidate: the form explains its own limits in the app's language,
+            rather than the browser's bubble. */}
+        <form className="sheet" noValidate {...dialogProps} onClick={(event) => event.stopPropagation()} onSubmit={save}>
           <h2 id={titleId}>{title}</h2>
 
           <label className="field">
