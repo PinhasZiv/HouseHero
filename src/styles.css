@@ -1779,3 +1779,28 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .exercise-video-form { display: flex; flex-direction: column; gap: 10px; }
 .exercise-close { margin-top: 8px; }
 .pain-value { font-weight: 650; }
+
+/* A looping stick-figure drawing of an exercise (ExerciseAnimation.tsx). */
+.exercise-animation { margin: 4px 0 0; display: flex; flex-direction: column; gap: 6px; }
+.exercise-animation svg {
+  width: 100%;
+  max-width: 340px;
+  align-self: center;
+  aspect-ratio: 6 / 5;
+  background: var(--surface-2);
+  border-radius: var(--radius);
+}
+.exercise-animation figcaption { display: flex; flex-direction: column; gap: 6px; }
+.exercise-animation-toggle { align-self: center; min-width: 160px; }
+.exercise-animation line { stroke-linecap: round; }
+.anim-floor { stroke: var(--border); stroke-width: 1.5; }
+.anim-prop { stroke: var(--text-muted); stroke-width: 1; fill: var(--border); opacity: 0.8; }
+circle.anim-prop { fill: none; }
+.anim-far { stroke: var(--text-muted); stroke-width: 2.6; opacity: 0.55; }
+.anim-body, .anim-near { stroke: var(--text); stroke-width: 2.8; }
+.anim-head { stroke: var(--text); stroke-width: 2.2; fill: var(--surface-2); }
+.anim-band { stroke: var(--late); stroke-width: 1; }
+.anim-weight { fill: var(--text-muted); }
+.anim-bend { fill: var(--accent); opacity: 0.3; }
+line.anim-limit { stroke: var(--gold); stroke-width: 1; stroke-dasharray: 2 1.6; }
+text.anim-limit { fill: var(--gold); font-size: 5px; font-weight: 700; }

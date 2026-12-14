@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { errorMessage } from '../../lib/errors'
 import { useI18n } from '../../lib/i18n'
+import { animationFor } from '../../lib/workouts/animations'
 import { EXERCISES, type Prescription } from '../../lib/workouts/program'
 import { isVideoUrl } from '../../lib/workouts/today'
 import { useDialog } from '../../lib/useDialog'
+import { ExerciseAnimation } from './ExerciseAnimation'
 
 interface ExerciseSheetProps {
   prescription: Prescription
@@ -16,7 +18,8 @@ interface ExerciseSheetProps {
 }
 
 /**
- * One exercise, explained: how it is done, what to watch for, the knee's
+ * One exercise, explained: how it is done (with a short looping drawing,
+ * where there is one), what to watch for, the knee's
  * limit, what to do instead away from the gym, and a video. The person's own
  * video (one the physio sent, kept in the database) comes first; otherwise a
  * public demo video from the program is offered.
@@ -36,6 +39,8 @@ export function ExerciseSheet({
   const homeFirst = awayFromGym && atHome !== undefined
   const lead = homeFirst ? atHome : exercise
   const demo = (homeFirst ? atHome.demo : undefined) ?? exercise.demo
+  // The drawing shows the exercise itself, so not when its home version leads.
+  const animation = homeFirst ? undefined : animationFor(exercise.id)
   const [editing, setEditing] = useState(false)
   const [link, setLink] = useState(videoUrl ?? '')
   const [error, setError] = useState<string | null>(null)
@@ -76,6 +81,7 @@ export function ExerciseSheet({
         <h3 className="exercise-heading">{t.workouts.exercise.how}</h3>
         <p>{lead.how[language]}</p>
         {exercise.perSide && <p className="muted small">{t.workouts.exercise.perSide}</p>}
+        {animation && <ExerciseAnimation animation={animation} name={exercise.name[language]} />}
 
         {exercise.cues.length > 0 && (
           <>
