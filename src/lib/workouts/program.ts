@@ -10,6 +10,11 @@
 // twisting on a bent knee, no heavy isolated knee curls, and hops or jumps
 // only after a clinician clears them (`needsJumpClearance`, with a jump-free
 // `alternative`).
+//
+// `demo` is a public demonstration video found on YouTube by searching for
+// the exercise; a person's own video (say, from their physio) replaces it.
+// `atHome` is what to do instead on a day away from the gym, for exercises
+// that need a gym machine, a BOSU, a band or a partner.
 
 import type { Phase, SessionKind } from './schedule'
 
@@ -29,6 +34,13 @@ export type ExerciseId =
   | 'sl_hop_stick' | 'perturbation_stance' | 'ski_stance_shifts'
   | 'band_walk_squat' | 'alternating_step_down'
 
+/** The stand-in for an exercise on a day away from the gym. Same dose. */
+export interface AtHome {
+  name: Localized
+  how: Localized
+  demo?: string
+}
+
 export interface Exercise {
   id: ExerciseId
   name: Localized
@@ -42,6 +54,10 @@ export interface Exercise {
   needsJumpClearance: boolean
   /** What to do instead while jumps are not cleared. */
   alternative?: ExerciseId
+  /** A public demonstration video. */
+  demo?: string
+  /** What to do instead away from the gym. */
+  atHome?: AtHome
 }
 
 const L = (he: string, en: string): Localized => ({ he, en })
@@ -50,6 +66,82 @@ const FLEX_70 = L('כיפוף הברך עד 70 מעלות בערך', 'Bend the k
 const FLEX_90 = L('הברך הקדמית לא יורדת מתחת ל-90 מעלות', 'Front knee no deeper than 90 degrees')
 const KNEE_OVER_FOOT = L('הברך מעל כף הרגל, לא קורסת פנימה', 'Knee over the foot, not caving in')
 
+const youTube = (videoId: string): string => `https://www.youtube.com/watch?v=${videoId}`
+
+/** Public demonstration videos, picked by title from a YouTube search. */
+const DEMOS: Partial<Record<ExerciseId, string>> = {
+  leg_swings: youTube('korxBhGzzJE'),
+  chair_flexion: youTube('nsfJfTxh6oQ'),
+  heel_slide: youTube('EKVZ9TIJc-U'),
+  wall_tke: youTube('LiIfnOzsq7g'),
+  box_squat: youTube('pZrjas0vhNA'),
+  bridge: youTube('CPb8yRUxWBQ'),
+  calf_raise: youTube('aZh9tCFh46o'),
+  lateral_band_walk: youTube('A12uKYg-Kuo'),
+  plank: youTube('gSDNblPRh1U'),
+  single_leg_stance: youTube('ljCCfSYAjq0'),
+  side_plank: youTube('LPZ7JawCHP4'),
+  goblet_box_squat: youTube('1naZfu0lCiw'),
+  step_down: youTube('Ig_Qo-GKjRc'),
+  pallof_press: youTube('lqPrSGXfL1Q'),
+  split_squat: youTube('qW5OGJ62ZjY'),
+  sl_rdl: youTube('gz9l8UA_KXs'),
+  sl_bridge: youTube('3NXv0Nany-Q'),
+  sl_calf_raise: youTube('Ux47hU-ePXs'),
+  wall_sit: youTube('JaZNYM3zAP0'),
+  unstable_stance: youTube('0Rg4O6F46Uk'),
+  pogo_hops: youTube('Odp7J26_47s'),
+  squat_jump_stick: youTube('d0p-3x84nj0'),
+  lateral_line_hops: youTube('jcm31bmkrbA'),
+  lateral_lunge: youTube('4NlJdSzHeUg'),
+  skater_hop: youTube('BCPoHelNIEg'),
+  skater_step: youTube('ZW1G5aWLqXc'),
+  sl_hop_stick: youTube('5g6ijVFSoeI'),
+  perturbation_stance: youTube('zjaqlUyfM_E'),
+  band_walk_squat: youTube('rPTkrAJ6Fh4'),
+  alternating_step_down: youTube('Ig_Qo-GKjRc'),
+}
+
+/** What to do away from the gym, for exercises that need its equipment. */
+const AT_HOME: Partial<Record<ExerciseId, AtHome>> = {
+  bike_warmup: {
+    name: L('הליכה מהירה או צעידה במקום', 'Brisk walk or marching in place'),
+    how: L('אותו זמן בקצב שמחמם: הליכה מהירה בחוץ, או צעידה במקום עם הרמת ברכיים נוחה.', 'The same time at a warming pace: a brisk walk outside, or marching in place with comfortable knee lifts.'),
+  },
+  bike_intervals: {
+    name: L('הליכה מהירה עם מקטעים מהירים', 'Brisk walk with fast blocks'),
+    how: L('10 דקות הליכה, ובהן 4 מקטעים של דקה בהליכה הכי מהירה שנוחה לברך. בלי ריצה.', '10 minutes of walking, including four one-minute blocks at the fastest pace the knee is happy with. No running.'),
+  },
+  goblet_box_squat: {
+    name: L('סקוואט לכיסא עם משקל ביתי', 'Chair squat with a home weight'),
+    how: L('מחזיקים מול החזה תיק גב עם ספרים או בקבוק מים גדול, יושבים לאט על כיסא גבוה ועולים.', 'Hold a backpack with books or a large water bottle at the chest, sit slowly onto a high chair and stand.'),
+  },
+  unstable_stance: {
+    name: L('עמידה על כרית מקופלת', 'Stance on a folded pillow'),
+    how: L('במקום כרית איזון או בוסו, עומדים על רגל אחת על כרית מקופלת או על שמיכה מגולגלת.', 'Instead of a balance pad or BOSU, stand on one leg on a folded pillow or a rolled blanket.'),
+  },
+  perturbation_stance: {
+    name: L('עמידה על כרית עם הסחת דעת', 'Pillow stance with a distraction'),
+    how: L('בלי מישהו שדוחף: עומדים על רגל אחת על כרית מקופלת, וזורקים כדור לקיר או מסובבים את הראש מצד לצד.', 'With no one to push: stand on one leg on a folded pillow and toss a ball at a wall, or turn the head side to side.'),
+  },
+  wall_tke: {
+    name: L('כיווץ ארבע-ראשי על מגבת', 'Quad set over a towel'),
+    how: L('בלי גומייה: יושבים עם רגל ישרה ומגבת מגולגלת מתחת לברך, ולוחצים את הברך כלפי מטה 5 שניות.', 'With no band: sit with the leg straight and a rolled towel under the knee, and press the knee down for 5 seconds.'),
+  },
+  lateral_band_walk: {
+    name: L('הליכה צידית בלי גומייה', 'Side steps with no band'),
+    how: L('ברכיים מעט כפופות, צעדים איטיים לצד, והאגן נשאר באותו גובה לאורך כל הדרך.', 'Knees slightly bent, slow steps to the side, hips at the same height the whole way.'),
+  },
+  band_walk_squat: {
+    name: L('הליכה צידית בסקוואט בלי גומייה', 'Squat-stance side steps, no band'),
+    how: L('יורדים לתנוחת סקוואט רדודה והולכים לאט לצד, בלי להתרומם בין הצעדים.', 'Sink into a shallow squat and step slowly to the side without rising between steps.'),
+  },
+  pallof_press: {
+    name: L('פלאנק עם נגיעה בכתף', 'Plank shoulder taps'),
+    how: L('בלי גומייה: בפלאנק על כפות הידיים, נוגעים ביד בכתף הנגדית לסירוגין, בלי שהאגן יתנדנד.', 'With no band: in a plank on the hands, touch each hand to the other shoulder in turn without letting the hips sway.'),
+  },
+}
+
 function exercise(
   id: ExerciseId,
   name: Localized,
@@ -57,7 +149,7 @@ function exercise(
   cues: Localized[],
   options: Partial<Pick<Exercise, 'limit' | 'perSide' | 'needsJumpClearance' | 'alternative'>> = {},
 ): Exercise {
-  return { id, name, how, cues, perSide: false, needsJumpClearance: false, ...options }
+  return { id, name, how, cues, perSide: false, needsJumpClearance: false, demo: DEMOS[id], atHome: AT_HOME[id], ...options }
 }
 
 export const EXERCISES: Record<ExerciseId, Exercise> = {
@@ -82,7 +174,7 @@ export const EXERCISES: Record<ExerciseId, Exercise> = {
     L('צעד קצר קדימה עם יד על משענת, יורדים בשליטה ועולים.', 'Short step forward with a hand on a support, lower with control and rise.'),
     [KNEE_OVER_FOOT], { limit: FLEX_90, perSide: true }),
   box_squat: exercise('box_squat', L('סקוואט לספסל', 'Box squat'),
-    L('יושבים לאט על ספסל גבוה ועולים בלי להיעזר בידיים.', 'Sit slowly onto a high bench and stand without using the hands.'),
+    L('יושבים לאט על ספסל גבוה או כיסא ועולים בלי להיעזר בידיים.', 'Sit slowly onto a high bench or chair and stand without using the hands.'),
     [KNEE_OVER_FOOT, L('המשקל על העקבים', 'Weight on the heels')], { limit: FLEX_70 }),
   bridge: exercise('bridge', L('גשר על שתי רגליים', 'Glute bridge'),
     L('שוכבים על הגב עם ברכיים כפופות ומרימים את האגן עד קו ישר.', 'Lie on your back, knees bent, and lift the hips to a straight line.'),
@@ -155,12 +247,12 @@ export const EXERCISES: Record<ExerciseId, Exercise> = {
     L('עמידה על רגל אחת על משטח לא יציב, ומישהו דוחף קלות מכיוונים שונים.', 'Stand on one leg on an unstable surface while someone gives light pushes from different directions.'),
     [L('דחיפות קלות בלבד', 'Light pushes only')], { perSide: true }),
   ski_stance_shifts: exercise('ski_stance_shifts', L('תנוחת סקי עם העברות משקל', 'Ski stance weight shifts'),
-    L('מחזיקים תנוחת סקי ומעבירים משקל מצד לצד.', 'Hold a ski stance and shift weight side to side.'),
+    L('עומדים ברוחב האגן עם ברכיים כפופות קלות, כמו על המגלשיים, והידיים קדימה כאילו מחזיקים מקלות. מעבירים לאט את רוב המשקל לרגל אחת, מחזיקים שנייה, ועוברים לשנייה.', 'Stand hip-width with the knees slightly bent, as on skis, hands forward as if holding poles. Slowly move most of the weight onto one leg, hold a second, then shift to the other.'),
     [L('לא לשבת לאחור', 'Do not sit back')], { limit: FLEX_70 }),
   band_walk_squat: exercise('band_walk_squat', L('הליכה צידית בתנוחת סקוואט', 'Squat-stance band walk'),
     L('גומייה סביב הקרסוליים, הולכים לצד בתנוחת סקוואט.', 'Band around the ankles, walk sideways in a squat stance.'), [KNEE_OVER_FOOT], { limit: FLEX_70 }),
   alternating_step_down: exercise('alternating_step_down', L('ירידות ממדרגה לסירוגין', 'Alternating step-downs'),
-    L('ירידות איטיות ממדרגה, פעם רגל ימין ופעם שמאל.', 'Slow step-downs, alternating legs.'), [KNEE_OVER_FOOT]),
+    L('עומדים על מדרגה, מורידים לאט רגל אחת עד שהעקב נוגע ברצפה וחוזרים למעלה, ואז מחליפים רגל.', 'Stand on a step, slowly lower one foot until the heel touches the floor and come back up, then switch legs.'), [KNEE_OVER_FOOT]),
 }
 
 /** One exercise inside a session. `dose` is sets × reps or time, as written in the plan. */

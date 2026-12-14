@@ -3,6 +3,7 @@ import { PROGRAM } from './program'
 import type { Phase, SessionKind } from './schedule'
 import {
   finishStatus,
+  hasAtHomeOption,
   isVideoUrl,
   logsFor,
   nextWorkout,
@@ -50,7 +51,23 @@ describe('workoutFor', () => {
     expect(day.kind).toBe('D')
   })
 
-  it('has nothing before the program starts or from the flight on', () => {
+  it('keeps a logged strength session when a climb is marked later that day', () => {
+    // Trained in the morning, climbed in the evening: what was done stays.
+    const day = workoutFor(settings(), ['2026-12-15'], '2026-12-15', 'B')
+    expect(day.climbing).toBe(true)
+    expect(day.kind).toBe('B')
+    expect(day.items.some((item) => item.section === 'main')).toBe(true)
+  })
+
+  it('still plans balance on a climbing day when nothing is logged yet', () => {
+    expect(workoutFor(settings(), ['2026-12-15'], '2026-12-15', null).kind).toBe('D')
+  })
+
+  it('keeps nothing for a logged kind outside the program dates', () => {
+    expect(workoutFor(settings(), [], '2026-12-01', 'A').kind).toBeNull()
+  })
+
+  it('has nothing before the program starts or from the target date on', () => {
     expect(workoutFor(settings(), [], '2026-12-12').kind).toBeNull()
     expect(workoutFor(settings(), [], '2027-02-28').kind).toBeNull()
   })
@@ -87,7 +104,7 @@ describe('nextWorkout', () => {
     expect(nextWorkout(settings({ program_start: '2026-12-20', phase_started_on: '2026-12-20' }), [], '2026-12-15')?.date).toBe('2026-12-20')
   })
 
-  it('finds nothing after the flight', () => {
+  it('finds nothing after the target date', () => {
     expect(nextWorkout(settings(), [], '2027-02-28')).toBeNull()
   })
 })
@@ -138,7 +155,7 @@ describe('settingsProblem', () => {
     expect(settingsProblem(ok)).toBeNull()
   })
 
-  it('needs a flight date after the start, and at least one day', () => {
+  it('needs a target date after the start, and at least one day', () => {
     expect(settingsProblem({ ...ok, goal_date: '' })).toBe('goalMissing')
     expect(settingsProblem({ ...ok, goal_date: '2026-12-14' })).toBe('goalBeforeStart')
     expect(settingsProblem({ ...ok, training_days: [] })).toBe('noDays')
@@ -153,5 +170,15 @@ describe('isVideoUrl', () => {
     expect(isVideoUrl('javascript:alert(1)')).toBe(false)
     expect(isVideoUrl('https://')).toBe(false)
     expect(isVideoUrl(`https://example.com/${'a'.repeat(1000)}`)).toBe(false)
+  })
+})
+
+describe('hasAtHomeOption', () => {
+  it('is true for a strength day, which starts on the bike', () => {
+    expect(hasAtHomeOption(workoutFor(settings(), [], '2026-12-13').items)).toBe(true)
+  })
+
+  it('is false for a rest day', () => {
+    expect(hasAtHomeOption(workoutFor(settings(), [], '2026-12-18').items)).toBe(false)
   })
 })

@@ -57,12 +57,12 @@ test('the training tab stays hidden until it is switched on in More', async ({ p
   await page.getByRole('button', { name: /אימון לסקי/ }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'אימון לסקי' })).toBeVisible()
 
-  // No flight date yet: nothing is saved.
+  // No target date yet: nothing is saved.
   await page.getByRole('button', { name: 'שמירה' }).click()
-  await expect(page.getByText('צריך לבחור תאריך טיסה.')).toBeVisible()
+  await expect(page.getByText('צריך לבחור תאריך יעד.')).toBeVisible()
   expect(db.workoutSettings ?? null).toBeNull()
 
-  await page.getByLabel('תאריך הטיסה').fill(shift(60))
+  await page.getByLabel('תאריך יעד לסיום').fill(shift(60))
   await page.getByRole('button', { name: 'שמירה' }).click()
   await expect(page.getByText('ההגדרות נשמרו')).toBeVisible()
   expect(db.workoutSettings).toMatchObject({
@@ -96,7 +96,7 @@ test('today lists the session in order, and ticking and the knee check record it
   await seed(page, db)
   await page.goto('/?tab=workouts')
   await expect(page.getByRole('heading', { level: 1, name: 'אימון' })).toBeVisible()
-  await expect(page.getByText(/שלב 1 · עוד 60 ימים לטיסה/)).toBeVisible()
+  await expect(page.getByText(/שלב 1 · עוד 60 ימים לתאריך היעד/)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'איזון וגמישות' })).toBeVisible()
 
   const names = await page.locator('.workout-item-name').allTextContents()
@@ -198,12 +198,12 @@ test('a climb today turns a strength day into balance and mobility', async ({ pa
   await page.goto('/?tab=workouts')
   await expect(page.getByRole('heading', { name: 'אימון כוח A' })).toBeVisible()
 
-  await page.getByRole('button', { name: 'טיפסתי היום' }).click()
+  await page.getByRole('button', { name: 'יש לי טיפוס היום' }).click()
   await expect(page.getByRole('heading', { name: 'איזון וגמישות' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'טיפסתי היום' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'יש לי טיפוס היום' })).toHaveAttribute('aria-pressed', 'true')
   expect(db.workoutClimbs).toEqual([appToday()])
 
-  await page.getByRole('button', { name: 'טיפסתי היום' }).click()
+  await page.getByRole('button', { name: 'יש לי טיפוס היום' }).click()
   await expect(page.getByRole('heading', { name: 'אימון כוח A' })).toBeVisible()
   expect(db.workoutClimbs).toEqual([])
 })
@@ -228,6 +228,12 @@ test('an exercise opens its details, and a physio video link is kept for it', as
   await expect(sheet.getByText('2 × 10, החזקה 5 שנ׳')).toBeVisible()
   await expect(sheet.getByText('איך עושים')).toBeVisible()
 
+  // No video of their own yet: a public demo video is offered, and theirs can be added.
+  const demo = sheet.getByRole('link', { name: 'לצפייה בסרטון הדגמה' })
+  await expect(demo).toHaveAttribute('href', /^https:\/\/www\.youtube\.com\/watch\?v=/)
+  await expect(demo).toHaveAttribute('rel', 'noopener noreferrer')
+  await sheet.getByRole('button', { name: 'הוספת סרטון משלך' }).click()
+
   await sheet.getByLabel('קישור לסרטון').fill('http://example.com/video')
   await sheet.getByRole('button', { name: 'שמירת הקישור' }).click()
   await expect(sheet.getByText('הקישור צריך להתחיל ב-https://')).toBeVisible()
@@ -235,18 +241,89 @@ test('an exercise opens its details, and a physio video link is kept for it', as
 
   await sheet.getByLabel('קישור לסרטון').fill('https://example.com/physio/flexion')
   await sheet.getByRole('button', { name: 'שמירת הקישור' }).click()
-  const watch = sheet.getByRole('link', { name: 'לצפייה בסרטון' })
+  const watch = sheet.getByRole('link', { name: 'לצפייה בסרטון שלך' })
   await expect(watch).toHaveAttribute('href', 'https://example.com/physio/flexion')
   await expect(watch).toHaveAttribute('rel', 'noopener noreferrer')
   expect(db.workoutVideos).toEqual({ chair_flexion: 'https://example.com/physio/flexion' })
 
   await sheet.getByRole('button', { name: 'שינוי הקישור' }).click()
   await sheet.getByRole('button', { name: 'הסרת הקישור' }).click()
-  await expect(sheet.getByText('אין עדיין סרטון לתרגיל הזה.', { exact: false })).toBeVisible()
+  // Their own video gone, the demo video is offered again.
+  await expect(sheet.getByRole('link', { name: 'לצפייה בסרטון הדגמה' })).toBeVisible()
   expect(db.workoutVideos).toEqual({})
 
   await sheet.getByRole('button', { name: 'סגירה' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('an exercise with no demo video asks for a link of their own', async ({ page }) => {
+  const db = makeFakeDb(balanceDay())
+  await seed(page, db)
+  await page.goto('/?tab=workouts')
+  await page.getByRole('button', { name: 'פרטים על אופניים נייחים' }).click()
+  const sheet = page.getByRole('dialog', { name: 'אופניים נייחים' })
+  await expect(sheet.getByText('אין עדיין סרטון לתרגיל הזה.', { exact: false })).toBeVisible()
+  await expect(sheet.getByRole('link', { name: 'לצפייה בסרטון הדגמה' })).toHaveCount(0)
+  // Its home version is spelled out too.
+  await expect(sheet.getByRole('heading', { name: 'בלי חדר כושר' })).toBeVisible()
+  await expect(sheet.getByText('הליכה מהירה או צעידה במקום', { exact: false })).toBeVisible()
+})
+
+test('away from the gym, gym exercises switch to their home versions, and it is kept for the day', async ({ page }) => {
+  const db = makeFakeDb(balanceDay())
+  await seed(page, db)
+  await page.goto('/?tab=workouts')
+  await expect(page.getByRole('checkbox', { name: /^אופניים נייחים/ })).toBeVisible()
+
+  const away = page.getByRole('button', { name: 'אני לא בחדר כושר היום' })
+  await expect(away).toHaveAttribute('aria-pressed', 'false')
+  await away.click()
+  await expect(away).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('checkbox', { name: /^הליכה מהירה או צעידה במקום/ })).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: /^אופניים נייחים/ })).toHaveCount(0)
+  await expect(page.locator('.workout-item-tag').first()).toHaveText('חלופה לבית')
+  // An exercise that needs no gym keeps its name.
+  await expect(page.getByRole('checkbox', { name: /^כיפוף על כיסא עם כרית/ })).toBeVisible()
+
+  // The details lead with the home version and name what it replaces.
+  await page.getByRole('button', { name: 'פרטים על הליכה מהירה או צעידה במקום' }).click()
+  const sheet = page.getByRole('dialog', { name: 'הליכה מהירה או צעידה במקום' })
+  await expect(sheet.getByText('במקום: אופניים נייחים')).toBeVisible()
+  await expect(sheet.getByRole('heading', { name: 'בחדר כושר' })).toBeVisible()
+  await sheet.getByRole('button', { name: 'סגירה' }).click()
+
+  // Ticking the home version logs the same exercise.
+  await page.getByRole('checkbox', { name: /^הליכה מהירה או צעידה במקום/ }).click()
+  await page.getByRole('button', { name: 'סיום ובדיקת ברך' }).click()
+  await page.getByRole('dialog', { name: 'איך הברך אחרי האימון?' }).getByRole('button', { name: 'שמירה' }).click()
+  await expect(page.getByText('נרשם אימון חלקי להיום.')).toBeVisible()
+  expect(db.workoutLogs?.map((log) => log.exercise_id)).toEqual(['bike_warmup'])
+
+  // Still away after a reload, the same day.
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'אני לא בחדר כושר היום' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('checkbox', { name: /^הליכה מהירה או צעידה במקום/ })).toBeVisible()
+})
+
+test('a climb marked after a logged strength session keeps that session', async ({ page }) => {
+  // Trained in the morning, climbing in the evening.
+  const db = makeFakeDb({
+    workoutSettings: settings({ training_days: [todayDow()] }),
+    workoutSessions: [
+      { id: 'ws-1', session_on: appToday(), session_kind: 'A', phase: 1, status: 'done', pain: 0, new_swelling: false, gave_way: false, note: null },
+    ],
+    workoutLogs: [{ session_id: 'ws-1', exercise_id: 'bike_warmup', sets_done: 1, load_kg: null, reps_in_reserve: null }],
+  })
+  await seed(page, db)
+  await page.goto('/?tab=workouts')
+  await expect(page.getByRole('heading', { name: 'אימון כוח A' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'יש לי טיפוס היום' }).click()
+  await expect(page.getByRole('button', { name: 'יש לי טיפוס היום' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('heading', { name: 'אימון כוח A' })).toBeVisible()
+  await expect(page.getByText('האימון של היום כבר נרשם, אז הטיפוס משנה רק את שאר השבוע.')).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: /^אופניים נייחים/ })).toHaveAttribute('aria-checked', 'true')
+  expect(db.workoutClimbs).toEqual([appToday()])
 })
 
 test('before the start date the tab says when the program begins', async ({ page }) => {

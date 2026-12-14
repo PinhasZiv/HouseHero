@@ -3,7 +3,7 @@
 // without a browser.
 
 import { addDays } from '../taskDue'
-import { FLEXION, WARM_UP, sessionPlan, type Localized, type Prescription } from './program'
+import { EXERCISES, FLEXION, WARM_UP, sessionPlan, type Localized, type Prescription } from './program'
 import { WEEK_SHAPES, planWeek, type Phase, type SessionKind } from './schedule'
 
 /** A row of workout_settings (0017_workouts.sql). */
@@ -69,19 +69,28 @@ export function programState(settings: Pick<WorkoutSettings, 'program_start' | '
 /**
  * The session for `date`, with every exercise in the order it is done:
  * warm-up, flexion work, then the session's own list. A rest day, or a day
- * outside the program, has no items.
+ * outside the program, has no items. `loggedKind` is the kind of a session
+ * already logged that day, if there is one.
  */
-export function workoutFor(settings: WorkoutSettings, climbDates: readonly string[], date: string): DayWorkout {
+export function workoutFor(
+  settings: WorkoutSettings,
+  climbDates: readonly string[],
+  date: string,
+  loggedKind: SessionKind | null = null,
+): DayWorkout {
   const climbing = climbDates.includes(date)
   if (programState(settings, date) !== 'active') return { date, kind: null, climbing, items: [] }
 
+  // A session already logged for the day keeps its own list: a climb marked
+  // afterwards (say, at the wall that evening) changes the plan for the rest
+  // of the week, not what was already done.
   const week = planWeek({
     date,
     shape: WEEK_SHAPES[settings.phase],
     trainingDays: settings.training_days,
     climbDates,
   })
-  const kind = week.days.find((day) => day.date === date)?.session ?? null
+  const kind = loggedKind ?? week.days.find((day) => day.date === date)?.session ?? null
   const plan = kind ? sessionPlan(settings.phase, kind, settings.jumps_cleared) : null
   if (!kind || !plan) return { date, kind: null, climbing, items: [] }
 
@@ -127,6 +136,11 @@ export function logsFor(items: readonly WorkoutItem[], ticked: ReadonlySet<strin
       load_kg: null,
       reps_in_reserve: null,
     }))
+}
+
+/** Whether any of the day's exercises has a stand-in for a day away from the gym. */
+export function hasAtHomeOption(items: readonly WorkoutItem[]): boolean {
+  return items.some((item) => EXERCISES[item.prescription.exercise].atHome !== undefined)
 }
 
 export type SettingsProblem = 'goalMissing' | 'goalBeforeStart' | 'noDays' | null

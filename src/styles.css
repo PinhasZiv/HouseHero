@@ -1728,6 +1728,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .workout-item-name { font-weight: 600; }
 .workout-item-dose { font-size: 0.88rem; color: var(--text-muted); }
 .workout-item-done .workout-item-name { text-decoration: line-through; }
+.workout-item-tag { font-size: 0.8rem; font-weight: 600; color: var(--accent-strong); }
 .workout-info {
   flex-shrink: 0;
   min-width: 64px;
@@ -1749,6 +1750,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .exercise-cues { margin: 0; padding-inline-start: 20px; }
 .exercise-video-actions { display: flex; flex-direction: column; gap: 8px; }
 .exercise-video-actions .btn { text-decoration: none; text-align: center; }
+.exercise-video-demo { display: flex; flex-direction: column; gap: 6px; }
+.exercise-video-demo p { margin: 0; }
+.exercise-alt p { margin: 4px 0 0; }
 .exercise-video-form { display: flex; flex-direction: column; gap: 10px; }
 .exercise-close { margin-top: 8px; }
 .pain-value { font-weight: 650; }

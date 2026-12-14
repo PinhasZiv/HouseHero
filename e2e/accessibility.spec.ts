@@ -194,12 +194,26 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.waitForTimeout(300)
       expect(await axeViolations(page)).toEqual([])
       expect(await smallTargets(page)).toEqual([])
+
+      // Away from the gym: the home versions and their tag.
+      await page.getByRole('button', { name: 'אני לא בחדר כושר היום' }).click()
+      await expect(page.locator('.workout-item-tag').first()).toBeVisible()
+      expect(await axeViolations(page)).toEqual([])
+      expect(await smallTargets(page)).toEqual([])
     })
 
     test('the exercise details and the knee check pass WCAG 2.2 AA and have thumb-sized controls', async ({ page }) => {
       await open(page, '/?tab=workouts', training())
       await page.locator('.workout-info').first().click()
       await expect(page.locator('.exercise-sheet')).toBeVisible()
+      await page.waitForTimeout(300)
+      expect(await axeViolations(page)).toEqual([])
+      expect(await smallTargets(page)).toEqual([])
+      await page.keyboard.press('Escape')
+
+      // An exercise with a public demo video and no video of the person's own.
+      await page.getByRole('button', { name: 'פרטים על כיפוף על כיסא עם כרית' }).click()
+      await expect(page.locator('.exercise-video-demo')).toBeVisible()
       await page.waitForTimeout(300)
       expect(await axeViolations(page)).toEqual([])
       expect(await smallTargets(page)).toEqual([])
