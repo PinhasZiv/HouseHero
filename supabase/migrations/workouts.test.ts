@@ -71,3 +71,30 @@ describe('0017_workouts.sql', () => {
     expect(guards.length).toBe(policies.length)
   })
 })
+
+// Ski training moved to SkiHero, so 0021 takes the tables away again. It has
+// to remove every workout table that 0017 and 0018 made, and nothing else.
+describe('0021_drop_workouts.sql', () => {
+  const dir = import.meta.dirname ?? __dirname
+  const strip = (s: string) => s.replace(/--.*$/gm, '')
+  const made = ['0017_workouts.sql', '0018_workout_reminders.sql'].flatMap((f) =>
+    [...strip(readFileSync(join(dir, f), 'utf8')).matchAll(/create table if not exists public\.(\w+)/g)].map((m) => m[1]),
+  )
+  const drop = strip(readFileSync(join(dir, '0021_drop_workouts.sql'), 'utf8'))
+  const dropped = [...(drop.match(/drop table if exists([\s\S]*?);/)?.[1] ?? '').matchAll(/public\.(\w+)/g)].map((m) => m[1])
+
+  it('drops every table that 0017 and 0018 created, and no other', () => {
+    expect(made).toHaveLength(7)
+    expect([...dropped].sort()).toEqual([...made].sort())
+  })
+
+  it('only ever drops workout tables', () => {
+    for (const table of dropped) expect(table.startsWith('workout_'), table).toBe(true)
+    expect(drop.match(/drop /g)).toHaveLength(1)
+    expect(drop).not.toMatch(/delete from|truncate|drop schema|drop function|alter table/)
+  })
+
+  it('is safe to run again', () => {
+    expect(drop).toMatch(/drop table if exists/)
+  })
+})
