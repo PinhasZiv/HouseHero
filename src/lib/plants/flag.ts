@@ -1,11 +1,10 @@
-// The plants tab is built ahead of the move from PlantShare and stays hidden
-// until the move itself (stage 4 of the migration plan), when PLANTS_LIVE
-// turns true. Until then one device can switch it on for itself by setting
-// localStorage 'househero.plants' to 'on' - which is how the end-to-end tests
-// see it, and changes nothing for anyone else: the data behind it is guarded
-// by the database's own access rules either way.
+// The plants tab was built ahead of the move from PlantShare and stayed hidden
+// until the move itself (stage 4 of the migration plan, 2026-12-15), when
+// PLANTS_LIVE turned true: it is on for everyone now. Setting it back to false
+// hides the tab again (rollback); then one device can still switch it on for
+// itself with localStorage 'househero.plants' = 'on'.
 
-export const PLANTS_LIVE = false
+export const PLANTS_LIVE = true
 
 export const PLANTS_DEVICE_KEY = 'househero.plants'
 
