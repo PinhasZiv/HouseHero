@@ -62,18 +62,12 @@ async function showAll(page: Page) {
   await page.getByRole('tab', { name: 'כל הצמחים' }).click()
 }
 
-test.describe('the hidden flag', () => {
-  test('with plants off, there is no tab and no request for plants', async ({ page }) => {
-    const plantRequests: string[] = []
-    page.on('request', (request) => {
-      if (/\/rest\/v1\/(plants|plant_)/.test(request.url())) plantRequests.push(request.url())
-    })
-    await open(page, makeFakeDb({ plants: [plant('a', 'בזיליקום')] }), '/?tab=plants', { plantsOn: false })
-    // A link to the tab lands on Today instead.
-    await expect(page.locator('nav').getByRole('button', { name: 'היום' })).toHaveAttribute('aria-current', 'page')
-    await expect(page.locator('nav').getByRole('button', { name: 'צמחים', exact: true })).toHaveCount(0)
-    await page.waitForTimeout(500)
-    expect(plantRequests).toEqual([])
+test.describe('the plants tab switch', () => {
+  test('the tab is on for everyone, with no switch on the device', async ({ page }) => {
+    await open(page, makeFakeDb({ plants: [plant('a', 'בזיליקום')] }), '/', { plantsOn: false })
+    await expect(page.locator('nav').getByRole('button', { name: 'צמחים', exact: true })).toBeVisible()
+    await page.locator('nav').getByRole('button', { name: 'צמחים', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'הערב' })).toBeVisible()
   })
 
   test('with plants on, the tab is there and the notification link opens Tonight', async ({ page }) => {
