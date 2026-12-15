@@ -168,7 +168,12 @@ for (const scheme of ['light', 'dark'] as const) {
         id: `s${i}`, task_id: 't-fridge', space_id: FAKE_SPACE_ID, user_id: FAKE_USER_ID, skipped_on: shift(-back), created_at: `${shift(-back)}T10:00:00Z`,
         prev_due_date: shift(-back), prev_last_skipped_date: null, prev_last_skipped_by: null, prev_is_done: false,
       }))
-      db.pauses = [{ id: 'p1', space_id: FAKE_SPACE_ID, user_id: DANA.id, started_on: shift(-2), ended_on: shift(-1) }]
+      // The report covers the last week to have reached its Saturday, so the
+      // vacation sits on that week's Thursday and Friday - not on the last two
+      // days, which on a Tuesday fall after the reported week.
+      const [y, m, d] = appToday().split('-').map(Number)
+      const backToSaturday = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 1) % 7
+      db.pauses = [{ id: 'p1', space_id: FAKE_SPACE_ID, user_id: DANA.id, started_on: shift(-backToSaturday - 2), ended_on: shift(-backToSaturday - 1) }]
       await open(page, '/?tab=stats', db)
       await page.getByRole('button', { name: /הדוח השבועי/ }).click()
       await expect(page.getByRole('heading', { level: 1, name: 'הדוח השבועי' })).toBeVisible()
