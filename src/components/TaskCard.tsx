@@ -15,6 +15,7 @@ import { useApp } from '../state/AppState'
 import { CheckIcon, ClockIcon, CopyIcon, DotsIcon, PencilIcon, SkipIcon, StarIcon, UndoIcon, XIcon } from './Icons'
 import { splitCardActions, type CardActionId } from '../lib/cardActions'
 import { CardActionsSheet } from './CardActionsSheet'
+import { needsLateHelp } from '../lib/lateHelp'
 
 /** Who completed it: you, someone else by name, or nobody yet. */
 export type CompletedBy = PersonLabel
@@ -64,6 +65,11 @@ interface TaskCardProps {
   /** The caller decides whether to offer this the same way onUndo does for
    *  a completion - based on whether this viewer is the one who skipped it. */
   onUndoSkip?: () => Promise<void>
+  /** Moves a task that has been late for days to tomorrow - offered, with
+   *  skipping and changing how often, once a reminder alone stops helping. */
+  onPostpone?: () => Promise<void>
+  /** Opens the task's form to change how often it repeats. */
+  onChangeCadence?: () => void
   /** Briefly called out - the card a notification was about. */
   highlighted?: boolean
   /** Its completion was marked today, even if backdated to an earlier day -
@@ -102,6 +108,8 @@ export function TaskCard({
   onDuplicate,
   onSkip,
   onUndoSkip,
+  onPostpone,
+  onChangeCadence,
   highlighted = false,
   markedToday = false,
 }: TaskCardProps) {
@@ -213,6 +221,16 @@ export function TaskCard({
     }
   }
 
+  async function postpone() {
+    if (!onPostpone || busy) return
+    setBusy(true)
+    try {
+      await onPostpone()
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function undoSkip() {
     if (!onUndoSkip || busy) return
     setBusy(true)
@@ -261,10 +279,11 @@ export function TaskCard({
   if (onDuplicate) available.push('duplicate')
   if (onEdit) available.push('edit')
   const { inline, menu } = splitCardActions(available)
+  const lateHelp = needsLateHelp(info, snoozed) && Boolean(onPostpone || onSkip || onChangeCadence)
 
   return (
     <article
-      className={`task-card task-${shownStatus} ${justCompleted ? 'task-just-completed' : ''} ${highlighted ? 'task-highlight' : ''} ${nextUp ? 'task-next' : ''}`}
+      className={`task-card task-${shownStatus} ${justCompleted ? 'task-just-completed' : ''} ${highlighted ? 'task-highlight' : ''} ${nextUp ? 'task-next' : ''} ${lateHelp ? 'task-card-help' : ''}`}
       data-task-id={task.id}
     >
       {/* A completed task always shows its checkmark, even when this viewer
@@ -389,6 +408,29 @@ export function TaskCard({
           <DotsIcon size={18} />
           <span className="card-action-label" aria-hidden="true">{t.task.actionMore}</span>
         </button>
+      )}
+
+      {lateHelp && (
+        <div className="late-help" role="group" aria-label={t.task.lateHelpAria(task.title)}>
+          <p className="late-help-text">{t.task.lateHelp(info.daysLate)}</p>
+          <div className="late-help-actions">
+            {onPostpone && (
+              <button type="button" className="btn btn-ghost btn-small" disabled={busy} onClick={() => void postpone()}>
+                {t.task.lateHelpTomorrow}
+              </button>
+            )}
+            {onSkip && (
+              <button type="button" className="btn btn-ghost btn-small" disabled={busy} onClick={() => void skipTask()}>
+                {t.task.lateHelpSkip}
+              </button>
+            )}
+            {onChangeCadence && task.task_type === 'recurring' && (
+              <button type="button" className="btn btn-ghost btn-small" disabled={busy} onClick={onChangeCadence}>
+                {t.task.lateHelpCadence}
+              </button>
+            )}
+          </div>
+        </div>
       )}
 
       {menuOpen && (
