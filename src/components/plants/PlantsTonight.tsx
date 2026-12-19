@@ -13,6 +13,7 @@ import { SnoozeSheet } from '../SnoozeSheet'
 import { PlantCard, wateredByLabel } from './PlantCard'
 import { PlantHistory } from './PlantHistory'
 import { PlantProgress } from './PlantProgress'
+import { HappyPlant } from '../Illustrations'
 
 /** How often to re-check whether a snooze has run out while the screen is open. */
 const SNOOZE_TICK_MS = 30_000
@@ -84,6 +85,7 @@ export function PlantsTonight({ onManagePlants }: { onManagePlants: () => void }
   if (plants.length === 0) {
     return (
       <div className="empty-state">
+        <HappyPlant />
         <h2>{t.plants.tonight.emptyTitle}</h2>
         <p>{t.plants.tonight.emptyBody}</p>
         <button type="button" className="btn btn-primary" onClick={onManagePlants}>

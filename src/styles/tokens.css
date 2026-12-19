@@ -1,4 +1,9 @@
-/* HouseHero design tokens.
+/* HouseHero design tokens - "a living home" (stage 3): warm terracotta
+ * instead of flat violet, a cream page, soft sage for what went well, and a
+ * night-blue dark theme. src/styles/contrast.test.ts checks every text and
+ * background pair below at 4.5:1 or more, in both themes.
+ *
+ * HouseHero design tokens.
  *
  * Every colour, shadow and scrim the app draws comes from here, so a new look
  * is a change to this one file rather than a hunt through every rule. The
@@ -6,81 +11,109 @@
  * ever use var(--name) - tokens.test.ts fails on a raw colour anywhere else. */
 
 :root {
-  --accent: #5b4fc4;
-  --accent-strong: #453aa6;
-  --accent-soft: #ebe9fb;
-  --bg: #f6f5fa;
+  --accent: #b4482f;
+  --accent-strong: #93371f;
+  --accent-soft: #fbe8e1;
+  --bg: #faf7f2;
   --surface: #ffffff;
-  --surface-2: #efeef6;
-  --text: #201d33;
-  --text-muted: #6a6785;
-  --border: #e1dff0;
-  --late: #c0392b;
-  --late-strong: #a12e21;
-  --late-soft: #fbe7e4;
-  --due: #a3690c;
-  --due-soft: #fdf1dc;
-  --done: #6a6785;
-  --away: #1d7486;
-  --away-soft: #e0f1f4;
+  --surface-2: #f3eee6;
+  --text: #2a211c;
+  --text-muted: #6e625a;
+  --border: #ebe3d8;
+  --late: #b3261e;
+  --late-strong: #921d16;
+  --late-soft: #fbe4e1;
+  --due: #8f5d0a;
+  --due-soft: #fbefd9;
+  --done: #6e625a;
+  --away: #1c6d7c;
+  --away-soft: #dff0f2;
   /* Darker than it looks like it needs to be: the points badge is small
      text on --gold-soft, and #b8860b only reached 2.9:1 there. */
-  --gold: #8a6408;
-  --gold-soft: #faf1dd;
+  --gold: #80600a;
+  --gold-soft: #f8eed6;
   /* Text and icons drawn on a solid --accent or --late fill. White works on
      the light theme's deep colours; the dark theme's are pale, so it takes
      dark text there (white on them was 2.5:1 and 2:1). */
   --on-accent: #ffffff;
   --on-late: #ffffff;
   /* Water: everything that says a plant got it (moved from PlantShare). */
-  --water: #2f7fc1;
-  --radius: 14px;
-  --shadow: 0 1px 2px rgb(32 29 51 / 0.06), 0 4px 14px rgb(32 29 51 / 0.05);
+  --water: #2b6fa8;
+  --radius: 18px;
+  --shadow: 0 2px 12px rgb(42 33 28 / 0.07);
   /* Good news in the weekly report, and a day the house closed. */
-  --success: #2e7d4f;
-  --success-mark: #2e6b3a;
-  --success-mark-soft: #e3f2e5;
+  --success: #2f6e48;
+  --success-mark: #2f6e48;
+  --success-mark-soft: #e2f0e6;
   /* Raised things: the add button, the toast. */
   --shadow-raised: 0 4px 16px rgb(0 0 0 / 0.22);
   --shadow-toast: 0 6px 24px rgb(0 0 0 / 0.3);
   /* Behind an open sheet. */
-  --scrim: rgb(16 14 31 / 0.5);
+  --scrim: rgb(26 20 16 / 0.5);
   /* The toast is dark in both themes. */
-  --toast-bg: #241f3f;
-  --toast-text: #f4f2fb;
+  --toast-bg: #2a211c;
+  --toast-text: #fbf6f0;
   --toast-error-bg: #5c2418;
-  --toast-action: #c9c1fb;
+  --toast-action: #f5b49f;
+  /* Bright brand colours for what is only decoration - the progress ring,
+     the band at the top of Today - never for text (coral on cream is 3:1). */
+  --accent-bright: #e86a50;
+  --sage: #5e9c76;
+  /* The band at the top of Today follows the hour (lib/todayMoment.ts). */
+  --phase-morning-from: #fdeee0;
+  --phase-morning-to: #faf7f2;
+  --phase-noon-from: #fdf4e3;
+  --phase-noon-to: #faf7f2;
+  --phase-evening-from: #fcefe6;
+  --phase-evening-to: #faf7f2;
+  --phase-night-from: #eceef9;
+  --phase-night-to: #faf7f2;
+  --radius-small: 12px;
+  /* One easing and two lengths for every move: nothing runs past 400ms. */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-quick: 180ms;
+  --motion-slide: 250ms;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --accent: #a49aef;
-    --accent-strong: #beb6f5;
-    --accent-soft: #2a234a;
-    --bg: #100e1f;
-    --surface: #191630;
-    --surface-2: #221e3d;
-    --text: #eeecf9;
-    --text-muted: #a6a1c6;
-    --border: #302a52;
+    --accent: #f39a80;
+    --accent-strong: #f7b6a3;
+    --accent-soft: #3a2420;
+    --bg: #14172b;
+    --surface: #1c2038;
+    --surface-2: #252a47;
+    --text: #f1ede6;
+    --text-muted: #b0abc2;
+    --border: #2f3557;
     --late: #ff9a8a;
     --late-strong: #ffb3a6;
-    --late-soft: #3a1c14;
+    --late-soft: #3a1c18;
     --due: #e8c06a;
     --due-soft: #33280f;
-    --done: #a6a1c6;
+    --done: #b0abc2;
     --away: #7fcfdd;
-    --water: #5aa7e6;
+    --water: #6fb3ea;
     --away-soft: #10303a;
     --gold: #e8c06a;
     --gold-soft: #33280f;
-    --on-accent: #15112b;
+    --on-accent: #24110b;
     --on-late: #2a0a05;
-    --success: #8fd19c;
-    --success-mark: #8fd19c;
-    --success-mark-soft: #15301b;
+    --success: #93d3a6;
+    --success-mark: #93d3a6;
+    --success-mark-soft: #16301f;
     --shadow: none;
+    --accent-bright: #f39a80;
+    --sage: #93d3a6;
+    --phase-morning-from: #3a2c3a;
+    --phase-morning-to: #14172b;
+    --phase-noon-from: #2c2f4a;
+    --phase-noon-to: #14172b;
+    --phase-evening-from: #3d2533;
+    --phase-evening-to: #14172b;
+    --phase-night-from: #1b2148;
+    --phase-night-to: #14172b;
     color-scheme: dark;
   }
 }

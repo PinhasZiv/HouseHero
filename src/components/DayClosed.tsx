@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useI18n } from '../lib/i18n'
-import { HouseMark } from './Icons'
+import { CleanHouse } from './Illustrations'
 
 /** How long the moment stays before it steps aside on its own. */
 const SHOW_MS = 2200
@@ -20,7 +20,7 @@ export function DayClosed({ streak, onClose }: { streak: number | null; onClose:
   return (
     <div className="day-closed" role="status" aria-live="polite">
       <button type="button" className="day-closed-card" onClick={onClose} aria-label={t.today.dayClosedDismiss}>
-        <HouseMark size={64} className="pop-in" />
+        <CleanHouse size={88} />
         <strong className="day-closed-title">{t.today.dayClosedTitle}</strong>
         <span className="day-closed-body">
           {streak !== null && streak >= 2 ? t.today.streak(streak) : t.today.dayClosedBody}
