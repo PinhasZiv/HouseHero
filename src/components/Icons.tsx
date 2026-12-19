@@ -196,3 +196,11 @@ export function HomeIcon({ size = 20 }: IconProps) {
     </svg>
   )
 }
+
+export function DropIcon({ size = 20, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className={className} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 3.5C9 7.5 6.5 10.5 6.5 14a5.5 5.5 0 0 0 11 0c0-3.5-2.5-6.5-5.5-10.5Z" />
+    </svg>
+  )
+}

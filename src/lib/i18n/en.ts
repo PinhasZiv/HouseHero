@@ -697,6 +697,13 @@ export const en: Strings = {
     plant: {
       countdown: (n: number) => (n === 1 ? 'Tomorrow' : `In ${days(n, 'en')}`),
       waterLevelAria: (name: string, percent: number) => `${name}: water ${percent}%`,
+      stillMoist: 'Still moist',
+      stillMoistAria: (name: string) => `Checked ${name}, the soil is still moist`,
+      stillMoistDone: (name: string) => `${name} will wait one more day`,
+      suggestPeriod: (name: string, current: number, suggested: number) =>
+        `${name} seems to need water every ${days(suggested, 'en')}, not every ${days(current, 'en')}.`,
+      applyPeriod: (n: number) => `Change to every ${days(n, 'en')}`,
+      periodChanged: (name: string, n: number) => `${name} will now get water every ${days(n, 'en')}`,
       waterAria: (name: string) => `Mark ${name} as watered`,
       badgeLate: (n: number) => `${days(n, 'en')} late`,
       badgeDue: 'tonight',

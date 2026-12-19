@@ -402,3 +402,51 @@ test.describe('the water meter', () => {
     await expect(page.getByRole('meter', { name: /שרך/ })).toHaveAttribute('aria-valuenow', '50')
   })
 })
+
+test.describe('"the soil is still moist"', () => {
+  test('puts a due plant off one day without watering it, and can be undone', async ({ page }) => {
+    const db = makeFakeDb({ plants: [plant('basil', 'בזיליקום', { period_days: 3, next_due_date: appToday(), last_watered_date: shift(-3) })] })
+    await open(page, db)
+
+    await page.getByRole('button', { name: 'בדקתי את בזיליקום, האדמה עוד לחה' }).click()
+    await expect(page.locator('.toast')).toContainText('בזיליקום יחכה עוד יום')
+    expect(db.plants![0].next_due_date).toBe(shift(1))
+    expect(db.plants![0].last_watered_date).toBe(shift(-3))
+    expect(db.plantWaterings ?? []).toHaveLength(0)
+    expect(db.plantChecks).toHaveLength(1)
+
+    await page.locator('.toast').getByRole('button', { name: 'ביטול' }).click()
+    await expect.poll(() => db.plants![0].next_due_date).toBe(appToday())
+    expect(db.plantChecks).toHaveLength(0)
+  })
+
+  test('is not offered on a plant not due yet', async ({ page }) => {
+    await open(page, makeFakeDb({ plants: [plant('fern', 'שרך', { period_days: 4, next_due_date: shift(2) })] }))
+    await showAll(page)
+    await expect(page.getByRole('button', { name: /האדמה עוד לחה/ })).toHaveCount(0)
+  })
+
+  test('after three waterings in a row that waited, suggests watering less often', async ({ page }) => {
+    const waterings: FakePlantWatering[] = [-11, -6, -1].map((n, i) => ({
+      id: `w-${i}`, plant_id: 'basil', user_id: FAKE_USER_ID, watered_on: shift(n),
+      created_at: `${shift(n)}T16:00:00Z`, prev_next_due_date: shift(n),
+    }))
+    const db = makeFakeDb({
+      plants: [plant('basil', 'בזיליקום', { period_days: 3, next_due_date: shift(2), last_watered_date: shift(-1) })],
+      plantWaterings: waterings,
+    })
+    db.plantChecks = [-13, -8, -3].map((n, i) => ({
+      id: `c-${i}`, plant_id: 'basil', user_id: FAKE_USER_ID, checked_on: shift(n),
+      prev_next_due_date: shift(n), created_at: `${shift(n)}T16:00:00Z`,
+    }))
+    await open(page, db)
+    await showAll(page)
+
+    const suggestion = page.locator('.plant-suggestion')
+    await expect(suggestion).toContainText('נראה שבזיליקום צריך מים כל 5 ימים ולא כל 3 ימים')
+    await suggestion.getByRole('button', { name: 'לשנות לכל 5 ימים' }).click()
+    await expect(page.locator('.toast')).toContainText('בזיליקום יקבל מים מעכשיו כל 5 ימים')
+    expect(db.plants![0].period_days).toBe(5)
+    await expect(suggestion).toHaveCount(0)
+  })
+})

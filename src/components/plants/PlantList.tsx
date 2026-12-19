@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import * as plantApi from '../../lib/plants/api'
-import { classify } from '../../lib/plants/due'
+import { classify, daysBetween } from '../../lib/plants/due'
+import { suggestPeriodFromChecks } from '../../lib/plants/moistSuggest'
 import type { Plant } from '../../lib/plants/types'
 import { useI18n } from '../../lib/i18n'
 import { useApp } from '../../state/AppState'
@@ -13,6 +14,18 @@ import { PlantForm, type PlantDraft } from './PlantForm'
 import { PlantHistory } from './PlantHistory'
 import { HappyPlant } from '../Illustrations'
 
+const DISMISSED_KEY = 'househero.plantPeriod.dismissed'
+/** How long "not now" keeps a period suggestion away. */
+const DISMISS_DAYS = 30
+
+function readDismissed(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? '{}') as Record<string, string>
+  } catch {
+    return {}
+  }
+}
+
 /** Every plant in the chosen home, due or not (moved from PlantShare's Plants screen). */
 export function PlantList({ adding, setAdding }: { adding: boolean; setAdding: (open: boolean) => void }) {
   const { currentSpace, today, session, people } = useApp()
@@ -23,6 +36,61 @@ export function PlantList({ adding, setAdding }: { adding: boolean; setAdding: (
   const [editing, setEditing] = useState<Plant | null>(null)
   const [viewingHistory, setViewingHistory] = useState<Plant | null>(null)
   const selfId = session?.user.id ?? null
+  const [history, setHistory] = useState<{
+    waterings: Awaited<ReturnType<typeof plantApi.fetchSpaceWaterings>>
+    checks: Awaited<ReturnType<typeof plantApi.fetchSpaceChecks>>
+  } | null>(null)
+  const [dismissed, setDismissed] = useState(readDismissed)
+
+  // "Still moist" three waterings in a row suggests a longer period. A
+  // nicety: without the history there just isn't a suggestion.
+  useEffect(() => {
+    if (!currentSpace) return
+    let cancelled = false
+    Promise.all([plantApi.fetchSpaceWaterings(currentSpace.id), plantApi.fetchSpaceChecks(currentSpace.id)])
+      .then(([waterings, checks]) => {
+        if (!cancelled) setHistory({ waterings, checks })
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [currentSpace, plants])
+
+  const periodSuggestions = useMemo(() => {
+    const out = new Map<string, number>()
+    if (!history) return out
+    for (const plant of plants) {
+      const at = dismissed[plant.id]
+      if (at && daysBetween(at, today) < DISMISS_DAYS) continue
+      const suggested = suggestPeriodFromChecks(
+        plant.period_days,
+        history.waterings.filter((row) => row.plant_id === plant.id),
+        history.checks.filter((row) => row.plant_id === plant.id),
+      )
+      if (suggested && suggested !== plant.period_days) out.set(plant.id, suggested)
+    }
+    return out
+  }, [history, plants, dismissed, today])
+
+  async function applyPeriod(plant: Plant, periodDays: number) {
+    try {
+      patchPlant(await plantApi.updatePlant(plant.id, { period_days: periodDays }))
+      toast.show(t.plants.plant.periodChanged(plant.name, periodDays))
+    } catch (cause) {
+      toast.showError(cause)
+    }
+  }
+
+  function notNow(plant: Plant) {
+    const next = { ...dismissed, [plant.id]: today }
+    setDismissed(next)
+    try {
+      localStorage.setItem(DISMISSED_KEY, JSON.stringify(next))
+    } catch {
+      // Storage blocked: it comes back next time.
+    }
+  }
 
   const spacePlants = useMemo(
     () => plants.filter((plant) => plant.space_id === currentSpace?.id),
@@ -86,9 +154,30 @@ export function PlantList({ adding, setAdding }: { adding: boolean; setAdding: (
   }
 
   function renderCard(plant: Plant) {
+    const suggested = periodSuggestions.get(plant.id)
+    return (
+      <div key={plant.id}>
+        {renderPlantCard(plant)}
+        {suggested && (
+          <div className="suggestion plant-suggestion">
+            <p className="muted small">{t.plants.plant.suggestPeriod(plant.name, plant.period_days, suggested)}</p>
+            <div className="suggestion-actions">
+              <button type="button" className="btn btn-primary btn-small" onClick={() => void applyPeriod(plant, suggested)}>
+                {t.plants.plant.applyPeriod(suggested)}
+              </button>
+              <button type="button" className="btn btn-ghost btn-small" onClick={() => notNow(plant)}>
+                {t.stats.notNow}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  function renderPlantCard(plant: Plant) {
     return (
       <PlantCard
-        key={plant.id}
         plant={plant}
         today={today}
         wateredBy={wateredByLabel(plant, people, selfId, language)}

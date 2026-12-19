@@ -149,6 +149,8 @@ export interface FakeDb {
   /** prev_next_due_date - the due date the watering settled - defaults to
    *  watered_on itself (on time) when a test does not care about lateness. */
   plantWaterings?: FakePlantWatering[]
+  /** "Still moist" checks (0025_plant_checks.sql). */
+  plantChecks?: { id: string; plant_id: string; user_id: string; checked_on: string; prev_next_due_date: string; created_at: string }[]
 }
 
 export interface FakePlant {
@@ -609,6 +611,38 @@ export async function installSupabaseMock(page: Page, db: FakeDb): Promise<void>
         return json(route, wantsSingle ? plant : [plant])
       }
 
+      if (fn === 'mark_plant_still_moist') {
+        // mark_plant_still_moist() - see 0025_plant_checks.sql: one more day
+        // from today, for a plant due or late, with no watering logged.
+        const plant = (db.plants ?? []).find((p) => p.id === body.p_plant)
+        if (!plant) return json(route, { message: 'no_such_plant' }, 400)
+        const today = body.p_today as string
+        if (plant.next_due_date > today) return json(route, { message: 'not_due' }, 400)
+        db.plantChecks = [
+          ...(db.plantChecks ?? []),
+          {
+            id: `pc-${(db.plantChecks ?? []).length + 1}`,
+            plant_id: plant.id,
+            user_id: db.profile.id,
+            checked_on: today,
+            prev_next_due_date: plant.next_due_date,
+            created_at: new Date().toISOString(),
+          },
+        ]
+        plant.next_due_date = addDaysIso(today, 1)
+        return json(route, wantsSingle ? plant : [plant])
+      }
+
+      if (fn === 'undo_plant_check') {
+        const plant = (db.plants ?? []).find((p) => p.id === body.p_plant)
+        const rows = (db.plantChecks ?? []).filter((c) => c.plant_id === body.p_plant)
+        if (!plant || rows.length === 0) return json(route, { message: 'nothing_to_undo' }, 400)
+        const last = rows[rows.length - 1]
+        db.plantChecks = (db.plantChecks ?? []).filter((c) => c !== last)
+        plant.next_due_date = last.prev_next_due_date
+        return json(route, wantsSingle ? plant : [plant])
+      }
+
       return json(route, { message: `unmocked rpc: ${fn}` }, 404)
     }
 
@@ -861,6 +895,15 @@ export async function installSupabaseMock(page: Page, db: FakeDb): Promise<void>
         if (plantId) db.plantSnoozes.delete(plantId)
         return json(route, [])
       }
+    }
+
+    if (table === 'plant_checks' && method === 'GET') {
+      const spaceId = eqValue(url, 'space_id')
+      const rows = (db.plantChecks ?? [])
+        .filter((row) => (db.plants ?? []).find((p) => p.id === row.plant_id)?.space_id === spaceId)
+        .map(({ plant_id, checked_on, prev_next_due_date }) => ({ plant_id, checked_on, prev_next_due_date }))
+        .reverse()
+      return json(route, rows)
     }
 
     if (table === 'plant_waterings' && method === 'GET') {
