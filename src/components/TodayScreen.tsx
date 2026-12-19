@@ -15,6 +15,8 @@ import * as api from '../lib/api'
 import { readParam, stripParam } from '../lib/urlParams'
 import type { Member, Task } from '../lib/types'
 import { useAddTask } from '../state/useAddTask'
+import { useEditTask } from '../state/useEditTask'
+import { useToast } from './Toast'
 import { usePause } from '../state/usePause'
 import { PlusIcon } from './Icons'
 import { TaskForm } from './TaskForm'
@@ -53,7 +55,7 @@ const HIGHLIGHT_MS = 2500
  * contradict the notification that led here.
  */
 export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
-  const { tasks, spaces, people, today, session, snoozes, profile, currentSpace, pauses, isPaused, markedToday } = useApp()
+  const { tasks, spaces, people, today, session, snoozes, profile, currentSpace, pauses, isPaused, markedToday, patchTask } = useApp()
   const { t, language } = useI18n()
   const { undo } = useCompletion()
   const { snooze, cancelSnooze } = useSnooze()
@@ -66,6 +68,20 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
   const [adding, setAdding] = useState(false)
   const [members, setMembers] = useState<Member[]>([])
   const addTask = useAddTask()
+  const saveEdit = useEditTask()
+  const toast = useToast()
+  const [editing, setEditing] = useState<Task | null>(null)
+
+  /** A task late for days, moved to tomorrow from its card. Only this
+   *  occurrence moves; the rhythm carries on from when it gets done. */
+  async function postpone(task: Task) {
+    try {
+      patchTask(await api.rescheduleOccurrence(task.id, addDays(today, 1), today))
+      toast.show(t.task.movedToTomorrow(task.title))
+    } catch (cause) {
+      toast.showError(cause)
+    }
+  }
   const suggestDue = useFirstDueSuggester()
   const { end: endPause } = usePause()
   const pastStreak = useHouseStreak()
@@ -269,6 +285,15 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
   // space currently selected there, the same one that tab would use.
   function openAdd() {
     setAdding(true)
+    loadMembers()
+  }
+
+  function openEdit(task: Task) {
+    setEditing(task)
+    loadMembers()
+  }
+
+  function loadMembers() {
     if (!currentSpace) return
     api
       .fetchMembers(currentSpace.id)
@@ -490,6 +515,8 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
               onCompleteWith={() => pickFor(task)}
               onSnooze={() => setSheetTargets([task])}
               onSkip={task.task_type === 'recurring' ? async () => { await skip(task) } : undefined}
+              onPostpone={() => postpone(task)}
+              onChangeCadence={() => openEdit(task)}
               onOpen={() => setViewingHistory(task)}
             />
           ))}
@@ -621,6 +648,19 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
             setAdding(false)
           }}
           suggestFirstDue={suggestDue}
+        />
+      )}
+
+      {editing && (
+        <TaskForm
+          today={today}
+          existing={editing}
+          members={members}
+          onCancel={() => setEditing(null)}
+          onSave={async (draft) => {
+            await saveEdit(editing, draft)
+            setEditing(null)
+          }}
         />
       )}
 
