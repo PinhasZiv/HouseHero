@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { errorMessage } from '../lib/errors'
-import { toDatetimeLocalValue } from '../lib/format'
+import { formatTime, toDatetimeLocalValue } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import { useDialog } from '../lib/useDialog'
-import { SNOOZE_PRESETS, fixedTimeSnoozes, isValidSnoozeInstant, snoozeUntilInMinutes } from '../lib/snoozeOptions'
+import { SNOOZE_PRESETS, fixedTimeSnoozes, isValidSnoozeInstant, sameTimeTomorrow, snoozeUntilInMinutes } from '../lib/snoozeOptions'
 import type { Task } from '../lib/types'
 import { ClockIcon } from './Icons'
 
@@ -32,6 +32,9 @@ export function SnoozeSheet({ tasks, onConfirm, onClose, fixedTimes = true }: Sn
   const [customOpen, setCustomOpen] = useState(false)
   const [customValue, setCustomValue] = useState(defaultCustomValue)
   const [error, setError] = useState<string | null>(null)
+  // The label's time, from when the sheet opened; the tap itself takes the
+  // time of the tap, so a sheet left open a while is still "same time".
+  const [tomorrow] = useState(() => sameTimeTomorrow())
 
   async function confirm(until: string) {
     if (busy) return
@@ -84,6 +87,14 @@ export function SnoozeSheet({ tasks, onConfirm, onClose, fixedTimes = true }: Sn
               {t.snooze.presets[option.labelKey]}
             </button>
           ))}
+          <button
+            type="button"
+            className="preset"
+            disabled={busy}
+            onClick={() => void confirm(sameTimeTomorrow().until)}
+          >
+            {t.snooze.sameTimeTomorrow(formatTime(tomorrow.hour, tomorrow.minute))}
+          </button>
         </div>
 
         {customOpen ? (

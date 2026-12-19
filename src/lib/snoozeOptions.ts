@@ -51,3 +51,13 @@ export function fixedTimeSnoozes(now: Date = new Date()): { labelKey: 'tonight' 
   options.push({ labelKey: 'morning', until: morning.toISOString() })
   return options
 }
+
+/**
+ * "Tomorrow at this same time": the same wall-clock time on the next calendar
+ * day, in this device's local time - so across a clock change it is still
+ * "same time tomorrow", not 23 or 25 hours on.
+ */
+export function sameTimeTomorrow(now: Date = new Date()): { until: string; hour: number; minute: number } {
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, now.getHours(), now.getMinutes())
+  return { until: next.toISOString(), hour: next.getHours(), minute: next.getMinutes() }
+}

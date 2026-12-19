@@ -237,6 +237,7 @@ export const he = {
       tonight: 'הערב ב-20:00',
       morning: 'בבוקר ב-08:00',
     },
+    sameTimeTomorrow: (time: string) => `מחר באותה שעה (${time})`,
     custom: 'זמן מותאם אישית',
     setCustom: 'קביעה',
     invalidCustom: 'הזמן צריך להיות בעתיד.',

@@ -96,6 +96,30 @@ test.describe('snoozing a reminder', () => {
     expect(db.snoozes.has('task-dishes')).toBe(false)
   })
 
+  test('"tomorrow, same time" snoozes for one day to the minute', async ({ page }) => {
+    const db = makeFakeDb({
+      tasks: [baseTask({ id: 'task-dishes', title: 'לשטוף כלים', due_date: isoDaysFromToday(-1) })],
+    })
+    await seed(page, db)
+    await page.goto('/')
+
+    const card = page.locator('.task-card', { hasText: 'לשטוף כלים' })
+    await cardAction(card, /השהיית התזכורת/)
+    const sheet = page.locator('.sheet', { hasText: 'השהיית תזכורת' })
+    const option = sheet.getByRole('button', { name: /מחר באותה שעה/ })
+    await expect(option).toHaveText(/^מחר באותה שעה \(\d{2}:\d{2}\)$/)
+
+    const before = Date.now()
+    await option.click()
+    await expect(sheet).toBeHidden()
+    const until = new Date(db.snoozes.get('task-dishes')!).getTime()
+    // A calendar day on, to the minute - 23 to 25 hours across a clock change.
+    expect(until - before).toBeGreaterThan(22.9 * 3600_000)
+    expect(until - before).toBeLessThan(25.1 * 3600_000)
+    expect(new Date(until).getSeconds()).toBe(0)
+    await expect(page.locator('.task-card', { hasText: 'לשטוף כלים' })).toContainText('מושהה עד')
+  })
+
   test('a snoozed late task does not show as late on the Tasks screen either', async ({ page }) => {
     const db = makeFakeDb({
       tasks: [
