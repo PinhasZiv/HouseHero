@@ -702,6 +702,7 @@ export const he = {
     plant: {
       countdown: (n: number) => (n === 1 ? 'מחר' : `עוד ${days(n, 'he')}`),
       waterAria: (name: string) => `סימון ${name} כמושקה`,
+      waterLevelAria: (name: string, percent: number) => `${name}: ${percent}% מים`,
       badgeLate: (n: number) => `איחור של ${days(n, 'he')}`,
       badgeDue: 'הערב',
       wateredBy: (who: string) => `הושקה על ידי ${who}`,
