@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb } from './support/mockSupabase'
+import { hold } from './support/hold'
+import { openHome } from './support/nav'
 
 const OTHER_ID = '33333333-3333-4333-8333-333333333333'
 
@@ -54,9 +56,7 @@ function baseTask(overrides: { id: string; title: string; points: number }) {
 }
 
 test.describe('completing a task', () => {
-  test('tapping Done opens a picker; choosing "I did it" awards its points and moves it into the completed group', async ({
-    page,
-  }) => {
+  test('a tap marks it done for whoever tapped, at once, and awards its points', async ({ page }) => {
     const db = makeFakeDb({
       tasks: [baseTask({ id: 'task-once', title: 'להרכיב את הארון', points: 25 })],
     })
@@ -68,14 +68,9 @@ test.describe('completing a task', () => {
 
     await card.getByRole('button', { name: /סימון .* כבוצעה/ }).click()
 
-    // The "who did this?" picker opens rather than completing right away.
-    // Alone in the space there is no segmented control to choose from - just
-    // Confirm, defaulting to "I did it".
-    await expect(page.getByRole('heading', { name: 'מי ביצע את זה?' })).toBeVisible()
-    await page.getByRole('button', { name: 'אישור' }).click()
-
-    // A toast confirms the points, and the task now sits in the collapsed
-    // "בוצעו היום" section rather than the due list.
+    // No "who did this?" picker on a tap - the toast confirms the points,
+    // and the task now sits in the collapsed "בוצעו היום" section.
+    await expect(page.getByRole('heading', { name: 'מי ביצע את זה?' })).toHaveCount(0)
     await expect(page.getByText('+25 נקודות', { exact: false })).toBeVisible()
     const doneSection = page.locator('.completed-group', { hasText: 'בוצעו היום' })
     await expect(doneSection).toBeVisible()
@@ -87,10 +82,71 @@ test.describe('completing a task', () => {
     expect(db.profile.lifetime_points).toBe(25)
     expect(db.profile.spendable_points).toBe(25)
 
-    // The same points show up from the Rewards screen too - one profile, not
-    // a number that only the Today screen knows about.
-    await page.getByRole('button', { name: 'תגמולים' }).click()
+    // The same points show up from the Rewards section too - one profile,
+    // not a number that only the Today screen knows about.
+    await openHome(page, 'תגמולים')
     await expect(page.locator('.points-value').first()).toHaveText('25')
+  })
+
+  test('holding the checkbox opens "who did this?" instead of completing', async ({ page }) => {
+    const db = makeFakeDb({
+      tasks: [baseTask({ id: 'task-once', title: 'להרכיב את הארון', points: 25 })],
+    })
+    await seed(page, db)
+    await page.goto('/')
+
+    const card = page.locator('.task-card', { hasText: 'להרכיב את הארון' })
+    await hold(card.getByRole('button', { name: /סימון .* כבוצעה/ }))
+    await expect(page.getByRole('heading', { name: 'מי ביצע את זה?' })).toBeVisible()
+    // The click that ends the hold did not also complete it.
+    expect(db.taskCompletions.length).toBe(0)
+
+    await page.getByRole('button', { name: 'אישור' }).click()
+    await expect(page.getByText('+25 נקודות', { exact: false })).toBeVisible()
+    expect(db.taskCompletions.length).toBe(1)
+  })
+
+  test('"Who else?" on the toast re-credits a tapped completion to everyone', async ({ page }) => {
+    const db = makeFakeDb({
+      tasks: [baseTask({ id: 'task-once', title: 'לנקות את המטבח', points: 20 })],
+      otherPeople: [
+        { id: OTHER_ID, display_name: 'דנה כהן', avatar_url: null, email: 'dana@example.com', lifetime_points: 0, spendable_points: 0 },
+      ],
+    })
+    await seed(page, db)
+    await page.goto('/')
+
+    const card = page.locator('.task-card', { hasText: 'לנקות את המטבח' })
+    await card.getByRole('button', { name: /סימון .* כבוצעה/ }).click()
+    await expect(page.getByText('+20 נקודות', { exact: false })).toBeVisible()
+
+    await page.locator('.toast').getByRole('button', { name: 'מי עוד?' }).click()
+    const sheet = page.locator('.sheet', { hasText: 'מי ביצע את זה?' })
+    await sheet.getByRole('tab', { name: 'כולם ביצעו יחד' }).click()
+    await sheet.getByRole('button', { name: 'אישור' }).click()
+    await expect(sheet).toHaveCount(0)
+
+    // The tap's own completion was replaced, not added to: both people are
+    // credited once each, and nobody got the points twice.
+    await expect.poll(() => db.taskCompletions.length).toBe(2)
+    expect(new Set(db.taskCompletions.map((row) => row.user_id))).toEqual(new Set([FAKE_USER_ID, OTHER_ID]))
+    expect(db.profile.lifetime_points).toBe(20)
+  })
+
+  test('closing "who else?" without a choice keeps the tapped completion', async ({ page }) => {
+    const db = makeFakeDb({
+      tasks: [baseTask({ id: 'task-once', title: 'להרכיב את הארון', points: 25 })],
+    })
+    await seed(page, db)
+    await page.goto('/')
+
+    await page.locator('.task-card', { hasText: 'להרכיב את הארון' }).getByRole('button', { name: /סימון .* כבוצעה/ }).click()
+    await page.locator('.toast').getByRole('button', { name: 'מי עוד?' }).click()
+    await page.locator('.sheet').getByRole('button', { name: 'ביטול' }).click()
+
+    expect(db.tasks[0].is_done).toBe(true)
+    expect(db.taskCompletions.length).toBe(1)
+    expect(db.profile.lifetime_points).toBe(25)
   })
 
   test('cancelling the picker leaves the task untouched', async ({ page }) => {
@@ -101,7 +157,7 @@ test.describe('completing a task', () => {
     await page.goto('/')
 
     const card = page.locator('.task-card', { hasText: 'להרכיב את הארון' })
-    await card.getByRole('button', { name: /סימון .* כבוצעה/ }).click()
+    await hold(card.getByRole('button', { name: /סימון .* כבוצעה/ }))
     await expect(page.getByRole('heading', { name: 'מי ביצע את זה?' })).toBeVisible()
 
     await page.getByRole('button', { name: 'ביטול' }).click()
@@ -123,7 +179,7 @@ test.describe('completing a task', () => {
     await page.goto('/')
 
     const card = page.locator('.task-card', { hasText: 'לנקות את המטבח' })
-    await card.getByRole('button', { name: /סימון .* כבוצעה/ }).click()
+    await hold(card.getByRole('button', { name: /סימון .* כבוצעה/ }))
     const sheet = page.locator('.sheet', { hasText: 'מי ביצע את זה?' })
 
     await sheet.getByRole('tab', { name: 'כולם ביצעו יחד' }).click()
@@ -147,7 +203,7 @@ test.describe('completing a task', () => {
     await page.goto('/')
 
     const card = page.locator('.task-card', { hasText: 'לנקות את המטבח' })
-    await card.getByRole('button', { name: /סימון .* כבוצעה/ }).click()
+    await hold(card.getByRole('button', { name: /סימון .* כבוצעה/ }))
     // Selecting the "everyone" segment only activates that option - nothing
     // happens until Confirm is tapped.
     const sheet = page.locator('.sheet', { hasText: 'מי ביצע את זה?' })
@@ -182,7 +238,7 @@ test.describe('completing a task', () => {
     await page.goto('/')
 
     const card = page.locator('.task-card', { hasText: 'לקפל כביסה' })
-    await card.getByRole('button', { name: /סימון .* כבוצעה/ }).click()
+    await hold(card.getByRole('button', { name: /סימון .* כבוצעה/ }))
     const sheet = page.locator('.sheet', { hasText: 'מי ביצע את זה?' })
 
     // The member checklist is not shown until the "custom" segment is chosen.
@@ -217,7 +273,7 @@ test.describe('completing a task', () => {
     await page.goto('/')
 
     const card = page.locator('.task-card', { hasText: 'לסדר את הסלון' })
-    await card.getByRole('button', { name: /סימון .* כבוצעה/ }).click()
+    await hold(card.getByRole('button', { name: /סימון .* כבוצעה/ }))
     const sheet = page.locator('.sheet', { hasText: 'מי ביצע את זה?' })
     await sheet.getByRole('tab', { name: 'בחירה מרובה' }).click()
 
@@ -243,7 +299,7 @@ test.describe('completing a task', () => {
     await page.goto('/')
 
     const card = page.locator('.task-card', { hasText: 'להכניס מדיח' })
-    await card.getByRole('button', { name: /סימון .* כבוצעה/ }).click()
+    await hold(card.getByRole('button', { name: /סימון .* כבוצעה/ }))
     await expect(page.getByRole('heading', { name: 'מי ביצע את זה?' })).toBeVisible()
 
     await page.getByRole('button', { name: 'לתעד עבור זמן אחר' }).click()
@@ -265,7 +321,7 @@ test.describe('completing a task', () => {
     await page.goto('/')
 
     const card = page.locator('.task-card', { hasText: 'לצבוע את הגדר' })
-    await card.getByRole('button', { name: /סימון .* כבוצעה/ }).click()
+    await hold(card.getByRole('button', { name: /סימון .* כבוצעה/ }))
     await page.getByRole('button', { name: 'לתעד עבור זמן אחר' }).click()
     await page.locator('input[type="datetime-local"]').fill(`${isoDaysFromToday(1)}T09:00`)
     await page.getByRole('button', { name: 'אישור' }).click()
@@ -292,7 +348,7 @@ test.describe('completing a task', () => {
     await seed(page, db)
     await page.goto('/')
 
-    await page.locator('.task-checkbox').click()
+    await hold(page.locator('.task-checkbox'))
     await page.getByRole('button', { name: 'לתעד עבור זמן אחר' }).click()
     await page.locator('input[type="datetime-local"]').fill(`${isoDaysFromToday(-1)}T20:00`)
     await page.locator('.sheet').getByRole('button', { name: 'אישור' }).click()

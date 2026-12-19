@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb, type FakeTask } from './support/mockSupabase'
+import { openHome } from './support/nav'
+import { hold } from './support/hold'
 
 /** "Today" as the app itself sees it - the fake profile's own timezone. */
 function appToday(): string {
@@ -31,7 +33,7 @@ function task(id: string, title: string, overrides: Partial<FakeTask> = {}): Fak
 }
 
 async function completeYesterday(page: import('@playwright/test').Page, title: string) {
-  await page.locator('.task-card', { hasText: title }).getByRole('button', { name: new RegExp(`סימון ${title}`) }).click()
+  await hold(page.locator('.task-card', { hasText: title }).getByRole('button', { name: new RegExp(`סימון ${title}`) }))
   const sheet = page.getByRole('dialog', { name: 'מי ביצע את זה?' })
   await sheet.getByRole('button', { name: 'לתעד עבור זמן אחר' }).click()
   await sheet.locator('input[type="datetime-local"]').fill(`${shift(-1)}T20:00`)
@@ -111,7 +113,7 @@ test('the done section shows the last week; older finished tasks fold behind a b
   })
   await seed(page, db)
   await page.goto('/')
-  await page.locator('.tab-bar').getByRole('button', { name: 'משימות' }).click()
+  await openHome(page, 'משימות')
 
   const group = page.locator('.completed-group')
   await expect(group.locator('summary')).toContainText('משימות שבוצעו (1)')

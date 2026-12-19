@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb } from './support/mockSupabase'
+import { openHome } from './support/nav'
 
 // Back (Android's button, a browser's) used to always leave the app - the app
 // never put anything in the session history. Now it closes the topmost sheet,
@@ -28,7 +29,7 @@ function dishesDb() {
 }
 
 async function openEditForm(page: import('@playwright/test').Page) {
-  await page.getByRole('button', { name: 'משימות' }).click()
+  await openHome(page, 'משימות')
   await page.getByRole('button', { name: 'עריכת לשטוף כלים' }).click()
   const form = page.getByRole('dialog', { name: 'עריכת משימה' })
   await expect(form).toBeVisible()
@@ -44,7 +45,8 @@ test.describe('the back button', () => {
     await page.goBack()
     await expect(form).toHaveCount(0)
     // Still in the app, still on the Tasks tab.
-    await expect(page.getByRole('button', { name: 'משימות' })).toHaveAttribute('aria-current', 'page')
+    await expect(page.locator('.tab-bar').getByRole('button', { name: 'הבית' })).toHaveAttribute('aria-current', 'page')
+    await expect(page.locator('.home-sections').getByRole('tab', { name: 'משימות' })).toHaveAttribute('aria-selected', 'true')
   })
 
   test('closes stacked sheets one at a time, topmost first', async ({ page }) => {
@@ -67,8 +69,9 @@ test.describe('the back button', () => {
     await seed(page, dishesDb())
     await page.goto('about:blank')
     await page.goto('/')
-    await page.getByRole('button', { name: 'סטטיסטיקות' }).click()
-    await expect(page.getByRole('button', { name: 'סטטיסטיקות' })).toHaveAttribute('aria-current', 'page')
+    await openHome(page, 'סטטיסטיקות')
+    await expect(page.locator('.tab-bar').getByRole('button', { name: 'הבית' })).toHaveAttribute('aria-current', 'page')
+    await expect(page.locator('.home-sections').getByRole('tab', { name: 'סטטיסטיקות' })).toHaveAttribute('aria-selected', 'true')
 
     await page.goBack()
     await expect(page.getByRole('button', { name: 'היום' })).toHaveAttribute('aria-current', 'page')
@@ -87,14 +90,15 @@ test.describe('the back button', () => {
 
     await page.goBack()
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'משימות' })).toHaveAttribute('aria-current', 'page')
+    await expect(page.locator('.tab-bar').getByRole('button', { name: 'הבית' })).toHaveAttribute('aria-current', 'page')
+    await expect(page.locator('.home-sections').getByRole('tab', { name: 'משימות' })).toHaveAttribute('aria-selected', 'true')
   })
 
   test('a sheet closed with its own button leaves no extra back step behind', async ({ page }) => {
     await seed(page, dishesDb())
     await page.goto('about:blank')
     await page.goto('/')
-    await page.getByRole('button', { name: 'משימות' }).click()
+    await openHome(page, 'משימות')
     await page.getByRole('button', { name: 'עריכת לשטוף כלים' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'ביטול' }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -112,7 +116,7 @@ test.describe('sheets as dialogs', () => {
   test('Escape closes the topmost sheet and focus returns to what opened it', async ({ page }) => {
     await seed(page, dishesDb())
     await page.goto('/')
-    await page.getByRole('button', { name: 'משימות' }).click()
+    await openHome(page, 'משימות')
     const editButton = page.getByRole('button', { name: 'עריכת לשטוף כלים' })
     await editButton.click()
     await expect(page.getByRole('dialog', { name: 'עריכת משימה' })).toBeVisible()
@@ -125,7 +129,7 @@ test.describe('sheets as dialogs', () => {
   test('Tab stays inside the open sheet', async ({ page }) => {
     await seed(page, dishesDb())
     await page.goto('/')
-    await page.getByRole('button', { name: 'משימות' }).click()
+    await openHome(page, 'משימות')
     await page.getByRole('button', { name: 'עריכת לשטוף כלים' }).click()
     const dialog = page.getByRole('dialog', { name: 'עריכת משימה' })
 

@@ -37,7 +37,6 @@ test.describe('losing the connection', () => {
     // refresh fails too, after its retries.
     db.failing = true
     await page.locator('.task-checkbox').click()
-    await page.locator('.sheet').getByRole('button', { name: 'אישור' }).click()
 
     const banner = page.locator('.stale-banner')
     await expect(banner).toBeVisible({ timeout: 15_000 })
@@ -59,7 +58,6 @@ test.describe('losing the connection', () => {
 
     db.failing = true
     await page.locator('.task-checkbox').click()
-    await page.locator('.sheet').getByRole('button', { name: 'אישור' }).click()
     await expect(page.locator('.stale-banner')).toBeVisible({ timeout: 15_000 })
 
     db.failing = false

@@ -43,9 +43,8 @@ async function seed(page: Page, db: FakeDb) {
 }
 
 async function markDone(page: Page, title: string) {
+  // A tap marks it done for whoever tapped - no picker in between.
   await page.locator('.task-card', { hasText: title }).locator('.task-checkbox').click()
-  // Alone in the space, the "who did this?" picker is just a confirm.
-  await page.getByRole('button', { name: 'אישור' }).click()
 }
 
 test('shows how much of today is taken care of, and updates as tasks are done', async ({ page }) => {
@@ -119,8 +118,9 @@ test('points to spend sit in the top bar and lead to the rewards', async ({ page
   const chip = page.getByRole('button', { name: '85 נקודות זמינות למימוש' })
   await expect(chip).toBeVisible()
   await chip.click()
-  await expect(page.locator('.tab-bar .tab-active')).toContainText('תגמולים')
-  // The Rewards screen shows them itself.
+  await expect(page.locator('.tab-bar .tab-active')).toContainText('הבית')
+  await expect(page.locator('.home-sections').getByRole('tab', { name: 'תגמולים' })).toHaveAttribute('aria-selected', 'true')
+  // The Rewards section shows them itself.
   await expect(chip).toHaveCount(0)
 })
 
@@ -151,4 +151,36 @@ test('marking a task done gives a short buzz where the phone supports it', async
 
   await markDone(page, 'לפרוק את המדיח')
   await expect.poll(() => page.evaluate(() => (window as { __buzz?: number }).__buzz)).toBe(15)
+})
+
+test('greets by the hour, and names the most urgent task when several wait', async ({ page }) => {
+  const db = makeFakeDb({
+    tasks: [task('a', 'לפרוק את המדיח'), task('late', 'לנקות את המקלחת', { due_date: shift(-2) })],
+  })
+  await seed(page, db)
+  await page.goto('/')
+
+  await expect(page.locator('.today-greeting')).toContainText(/בוקר טוב|צהריים טובים|ערב טוב|לילה טוב/)
+  await expect(page.locator('.today-urgent')).toHaveText('הכי דחוף: לנקות את המקלחת')
+})
+
+test('closing the last task of the day gets a short moment, once a day', async ({ page }) => {
+  const db = makeFakeDb({ tasks: [task('a', 'לפרוק את המדיח'), task('b', 'להוציא את הזבל')] })
+  await seed(page, db)
+  await page.goto('/')
+
+  await markDone(page, 'לפרוק את המדיח')
+  await expect(page.locator('.day-closed')).toHaveCount(0)
+
+  await markDone(page, 'להוציא את הזבל')
+  await expect(page.locator('.day-closed')).toContainText('סגרתם את היום')
+  // It steps aside by itself.
+  await expect(page.locator('.day-closed')).toHaveCount(0, { timeout: 5000 })
+
+  // Undo and redo the same day: no second time.
+  await page.locator('.toast').getByRole('button', { name: 'ביטול' }).click()
+  await expect(page.locator('.task-card', { hasText: 'להוציא את הזבל' }).getByRole('button', { name: /סימון .* כבוצעה/ })).toBeVisible()
+  await markDone(page, 'להוציא את הזבל')
+  await expect(page.getByText('+10 נקודות', { exact: false })).toBeVisible()
+  await expect(page.locator('.day-closed')).toHaveCount(0)
 })

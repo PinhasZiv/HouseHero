@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb, type FakeTask } from './support/mockSupabase'
+import { openHome } from './support/nav'
 
 /** "Today" as the app itself sees it - the fake profile's own timezone. */
 function appToday(): string {
@@ -49,7 +50,7 @@ test('the history lists every cycle: done (by whom), skipped (by whom), missed, 
   })
   await seed(page, db)
   await page.goto('/')
-  await page.locator('.tab-bar').getByRole('button', { name: 'משימות' }).click()
+  await openHome(page, 'משימות')
   await page.locator('.task-card', { hasText: 'ניקוי שירותים' }).locator('.task-main').click()
 
   const rows = page.getByRole('dialog', { name: 'ניקוי שירותים' }).locator('.history-row')

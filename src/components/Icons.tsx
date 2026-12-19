@@ -178,3 +178,12 @@ export function LeafIcon({ size = 20 }: IconProps) {
     </svg>
   )
 }
+
+export function HomeIcon({ size = 20 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 10.5 12 4l8 6.5V20H4z" />
+      <path d="M10 20v-5h4v5" />
+    </svg>
+  )
+}

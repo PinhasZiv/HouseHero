@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb, type FakeTask } from './support/mockSupabase'
+import { openHome } from './support/nav'
 
 /** "Today" as the app itself sees it - the fake profile's own timezone. */
 function appToday(): string {
@@ -39,7 +40,7 @@ test('a card shows only how long until the next time - not the date or the repea
   })
   await seed(page, db)
   await page.goto('/')
-  await page.locator('.tab-bar').getByRole('button', { name: 'משימות' }).click()
+  await openHome(page, 'משימות')
 
   const soon = page.locator('.task-card', { hasText: 'לנקות את המקרר' })
   await expect(soon.locator('.task-countdown')).toHaveText('מחר')
@@ -94,7 +95,7 @@ test('due today shows no countdown - its badge, or the list it is in, already sa
   await expect(card.locator('.task-countdown')).toHaveCount(0)
 
   // In the full list, among tasks due on other days, the badge says it.
-  await page.locator('.tab-bar').getByRole('button', { name: 'משימות' }).click()
+  await openHome(page, 'משימות')
   const listed = page.locator('.task-card', { hasText: 'להוציא זבל' })
   await expect(listed.locator('.badge-due')).toBeVisible()
   await expect(listed.locator('.task-countdown')).toHaveCount(0)
@@ -104,7 +105,7 @@ test('the date and the repeat pattern are in the details sheet', async ({ page }
   const db = makeFakeDb({ tasks: [task('soon', 'לנקות את המקרר', { due_date: shift(1) })] })
   await seed(page, db)
   await page.goto('/')
-  await page.locator('.tab-bar').getByRole('button', { name: 'משימות' }).click()
+  await openHome(page, 'משימות')
   await page.locator('.task-card', { hasText: 'לנקות את המקרר' }).locator('.task-main').click()
 
   const sheet = page.getByRole('dialog', { name: 'לנקות את המקרר' })
@@ -118,7 +119,7 @@ test('a long name wraps to two lines before it is cut', async ({ page }) => {
   const db = makeFakeDb({ tasks: [task('long', long, { due_date: shift(4) })] })
   await seed(page, db)
   await page.goto('/')
-  await page.locator('.tab-bar').getByRole('button', { name: 'משימות' }).click()
+  await openHome(page, 'משימות')
 
   const name = page.locator('.task-card .task-name')
   const lineHeight = await name.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))
@@ -135,7 +136,7 @@ test('a weekly task a full week overdue is due today in its details too, not "a 
   })
   await seed(page, db)
   await page.goto('/')
-  await page.locator('.tab-bar').getByRole('button', { name: 'משימות' }).click()
+  await openHome(page, 'משימות')
 
   const wrapped = page.locator('.task-card', { hasText: 'ניקוי שירותים' })
   await expect(wrapped.locator('.badge-due')).toBeVisible()

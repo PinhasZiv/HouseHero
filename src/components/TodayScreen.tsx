@@ -1,13 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
-import type { CompletionChoice } from '../lib/api'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { classify, compareByCompletion, compareBySchedule, todayIn, withPause } from '../lib/taskDue'
 import { activeSnooze } from '../lib/snoozeStatus'
 import { personalPause, spacePause, type Pause } from '../lib/pauses'
 import { useApp } from '../state/AppState'
 import { useSnooze } from '../state/useSnooze'
 import { useCompletion } from '../state/useCompletion'
+import { useQuickCompletion } from '../state/useQuickCompletion'
 import { useSkip } from '../state/useSkip'
-import { CompletionSheet } from './CompletionSheet'
 import { TaskCard, completedByLabel } from './TaskCard'
 import { TaskHistory } from './TaskHistory'
 import { SnoozeSheet } from './SnoozeSheet'
@@ -21,6 +20,9 @@ import { PlusIcon } from './Icons'
 import { TaskForm } from './TaskForm'
 import { TodayProgress } from './TodayProgress'
 import { useHouseStreak } from '../state/useHouseStreak'
+import { DAY_CLOSED_KEY, dayPhase, shouldCelebrateDay } from '../lib/todayMoment'
+import { firstName } from '../lib/format'
+import { DayClosed } from './DayClosed'
 
 /** How often to re-check whether a snooze has run out while the screen is open. */
 const SNOOZE_TICK_MS = 30_000
@@ -49,7 +51,7 @@ const HIGHLIGHT_MS = 2500
 export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
   const { tasks, spaces, people, today, session, snoozes, profile, currentSpace, pauses, isPaused, markedToday } = useApp()
   const { t, language } = useI18n()
-  const { complete, undo } = useCompletion()
+  const { undo } = useCompletion()
   const { snooze, cancelSnooze } = useSnooze()
   const { skip, undo: undoSkip } = useSkip()
   const selfId = session?.user.id ?? null
@@ -67,23 +69,7 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
   // hunt for it in the list.
   const [highlightId, setHighlightId] = useState(() => readParam('task'))
   useEffect(() => stripParam('task'), [])
-  const [completing, setCompleting] = useState<{
-    task: Task
-    resolve: (result: boolean | void) => void
-  } | null>(null)
-
-  /** Opens the "who did this?" picker and resolves once a choice is made
-   *  (or the sheet is dismissed, resolving to undefined - a no-op). */
-  function requestComplete(task: Task): Promise<boolean | void> {
-    return new Promise((resolve) => setCompleting({ task, resolve }))
-  }
-
-  async function chooseCompletion(choice: CompletionChoice) {
-    if (!completing) return
-    const ok = await complete(completing.task, choice)
-    completing.resolve(ok)
-    setCompleting(null)
-  }
+  const { quickComplete, pickFor, sheet: completionSheet } = useQuickCompletion()
 
   // A snoozed task should come back on its own the moment the timer runs out,
   // without waiting for a navigation or a reload to force a re-render.
@@ -113,6 +99,9 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
     const snoozed: { task: Task; until: string }[] = []
     const paused: Task[] = []
     let hiddenOthers = 0
+    // What waits on this viewer themselves - theirs, or nobody's - whatever
+    // the show-others toggle says. The app icon's badge counts this.
+    let mineWaiting = 0
 
     for (const task of tasks) {
       const info = withPause(classify(task, today), isPaused(task))
@@ -150,6 +139,9 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
 
       // Frozen for a vacation: still visible, so nothing seems to vanish,
       // but out of the way and never counted as waiting.
+      const waiting = !markedEarlier && !stillSnoozed && (status === 'active' || status === 'late' || status === 'due')
+      if (waiting && (!task.assigned_to || task.assigned_to === selfId)) mineWaiting++
+
       if (markedEarlier) done.push(task)
       else if (status === 'paused') paused.push(task)
       else if (status === 'active') active.push(task)
@@ -175,7 +167,7 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
     snoozed.sort((a, b) => a.until.localeCompare(b.until))
     paused.sort(compareBySchedule)
     const skippedCount = done.filter((task) => classify(task, today).status === 'skipped_today').length
-    return { active, late, due, done, startingToday, snoozed, paused, hiddenOthers, skippedCount }
+    return { active, late, due, done, startingToday, snoozed, paused, hiddenOthers, skippedCount, mineWaiting }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tasks, today, snoozes, tick, timezone, showOthers, selfId, isPaused, markedToday])
 
@@ -244,6 +236,15 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
       .catch(() => {})
   }
 
+  // The home-screen shortcut "New task" opens here with ?add=1.
+  useEffect(() => {
+    if (readParam('add') !== '1') return
+    stripParam('add')
+    if (currentSpace) openAdd()
+    // Mount-only, like the ?snooze=1 link above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   useEffect(() => {
     if (!highlightId) return
     const card = document.querySelector(`[data-task-id="${CSS.escape(highlightId)}"]`)
@@ -260,6 +261,42 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
   const totalToday = handledToday + remaining + groups.snoozed.length
   const streak = pastStreak === null ? null : pastStreak + (totalToday > 0 && handledToday === totalToday ? 1 : 0)
 
+  // The app icon's badge: how many things wait on this person right now,
+  // where the platform supports one (an installed app on Android and desktop).
+  useEffect(() => {
+    const nav = navigator as Navigator & { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> }
+    if (groups.mineWaiting > 0) void nav.setAppBadge?.(groups.mineWaiting).catch(() => {})
+    else void nav.clearAppBadge?.().catch(() => {})
+  }, [groups.mineWaiting])
+
+  // The last task of the day taken care of gets its moment - once a day.
+  const [dayClosed, setDayClosed] = useState(false)
+  const waitingBefore = useRef(remaining)
+  useEffect(() => {
+    let lastCelebrated: string | null = null
+    try {
+      lastCelebrated = localStorage.getItem(DAY_CLOSED_KEY)
+    } catch {
+      // Storage blocked: it may show again after a reload, which is harmless.
+    }
+    if (shouldCelebrateDay({ waitingBefore: waitingBefore.current, waitingNow: remaining, handledToday, today, lastCelebrated })) {
+      setDayClosed(true)
+      try {
+        localStorage.setItem(DAY_CLOSED_KEY, today)
+      } catch {
+        // As above.
+      }
+    }
+    waitingBefore.current = remaining
+  }, [remaining, handledToday, today])
+
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: timezone }).format(new Date()))
+  const greetingWord = t.today.greeting[dayPhase(hour)]
+  const greeting = profile?.display_name
+    ? t.today.greetingNamed(greetingWord, firstName(profile.display_name, profile.email, language))
+    : greetingWord
+  const mostUrgent = groups.late[0] ?? groups.active[0] ?? groups.due[0] ?? null
+
   if (tasks.length === 0) {
     return (
       <div className="empty-state fade-in">
@@ -275,6 +312,7 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
   return (
     <div className="screen fade-in">
       <header className="screen-header">
+        <p className="today-greeting">{greeting}</p>
         <h1>{remaining > 0 ? t.today.titleActive : t.today.titleDone}</h1>
         <p className="screen-subtitle">
           {remaining > 0
@@ -285,6 +323,7 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
                 ? t.today.allDone
                 : t.today.nothingDue}
         </p>
+        {remaining > 1 && mostUrgent && <p className="today-urgent">{t.today.mostUrgent(mostUrgent.title)}</p>}
         {(groups.hiddenOthers > 0 || showOthers) && (
           <button type="button" className="link-button" onClick={toggleShowOthers}>
             {showOthers ? t.today.hideOthers : t.today.othersHidden(groups.hiddenOthers)}
@@ -316,7 +355,8 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
               today={today}
               spaceName={showSpaceNames ? spaceNames.get(task.space_id) : undefined}
               assignedName={assignedName(task)}
-              onComplete={() => requestComplete(task)}
+              onComplete={() => quickComplete(task)}
+              onCompleteWith={() => pickFor(task)}
               onOpen={() => setViewingHistory(task)}
             />
           ))}
@@ -334,7 +374,8 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
               today={today}
               spaceName={showSpaceNames ? spaceNames.get(task.space_id) : undefined}
               assignedName={assignedName(task)}
-              onComplete={() => requestComplete(task)}
+              onComplete={() => quickComplete(task)}
+              onCompleteWith={() => pickFor(task)}
               onOpen={() => setViewingHistory(task)}
             />
           ))}
@@ -352,7 +393,8 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
               today={today}
               spaceName={showSpaceNames ? spaceNames.get(task.space_id) : undefined}
               assignedName={assignedName(task)}
-              onComplete={() => requestComplete(task)}
+              onComplete={() => quickComplete(task)}
+              onCompleteWith={() => pickFor(task)}
               onSnooze={() => setSheetTargets([task])}
               onSkip={task.task_type === 'recurring' ? async () => { await skip(task) } : undefined}
               onOpen={() => setViewingHistory(task)}
@@ -373,7 +415,8 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
               hideDueBadge
               spaceName={showSpaceNames ? spaceNames.get(task.space_id) : undefined}
               assignedName={assignedName(task)}
-              onComplete={() => requestComplete(task)}
+              onComplete={() => quickComplete(task)}
+              onCompleteWith={() => pickFor(task)}
               onSnooze={() => setSheetTargets([task])}
               onSkip={task.task_type === 'recurring' ? async () => { await skip(task) } : undefined}
               onOpen={() => setViewingHistory(task)}
@@ -394,7 +437,8 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
               spaceName={showSpaceNames ? spaceNames.get(task.space_id) : undefined}
               assignedName={assignedName(task)}
               snoozedUntil={until}
-              onComplete={() => requestComplete(task)}
+              onComplete={() => quickComplete(task)}
+              onCompleteWith={() => pickFor(task)}
               onCancelSnooze={() => cancelSnooze(task)}
               onOpen={() => setViewingHistory(task)}
             />
@@ -415,7 +459,8 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
               today={today}
               spaceName={showSpaceNames ? spaceNames.get(task.space_id) : undefined}
               assignedName={assignedName(task)}
-              onComplete={() => requestComplete(task)}
+              onComplete={() => quickComplete(task)}
+              onCompleteWith={() => pickFor(task)}
               onOpen={() => setViewingHistory(task)}
             />
           ))}
@@ -443,7 +488,8 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
                 spaceName={showSpaceNames ? spaceNames.get(task.space_id) : undefined}
                 completedBy={completedByLabel(task, people, selfId, language)}
                 markedToday={markedToday.has(task.id)}
-                onComplete={skippedToday ? () => requestComplete(task) : undefined}
+                onComplete={skippedToday ? () => quickComplete(task) : undefined}
+                onCompleteWith={skippedToday ? () => pickFor(task) : undefined}
                 onUndo={!skippedToday && canUndo(task) ? () => undo(task) : undefined}
                 onUndoSkip={skippedToday && canUndoSkip(task) ? () => undoSkip(task) : undefined}
                 onOpen={() => setViewingHistory(task)}
@@ -483,17 +529,8 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
         />
       )}
 
-      {completing && selfId && (
-        <CompletionSheet
-          task={completing.task}
-          selfId={selfId}
-          onChoose={chooseCompletion}
-          onClose={() => {
-            completing.resolve(undefined)
-            setCompleting(null)
-          }}
-        />
-      )}
+      {completionSheet}
+      {dayClosed && <DayClosed streak={streak} onClose={() => setDayClosed(false)} />}
     </div>
   )
 }
