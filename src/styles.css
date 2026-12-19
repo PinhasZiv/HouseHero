@@ -1048,6 +1048,10 @@ button { font: inherit; cursor: pointer; }
 .suggestion p { margin: 0; }
 .suggestion-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 
+/* Today's one idea a day: a quiet card under the progress ring. */
+.today-suggestion { padding-block: 12px 4px; }
+.today-suggestion-title { margin: 0; font-size: 0.95rem; color: var(--text-muted); font-weight: 600; }
+
 /* One task's own rhythm, under its details. */
 .cadence-summary { margin: 0 0 6px; }
 

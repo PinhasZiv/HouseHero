@@ -770,6 +770,7 @@ export async function installSupabaseMock(page: Page, db: FakeDb): Promise<void>
               points_awarded: row.points_awarded,
               completed_on: row.completed_on,
               created_at: row.created_at,
+              logged_at: row.logged_at ?? row.created_at,
               completion_group: row.completion_group,
               // Defaults to completed_on itself (always "on time") when a
               // test fixture does not care about the on-time/late stats.

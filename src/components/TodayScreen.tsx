@@ -19,6 +19,7 @@ import { usePause } from '../state/usePause'
 import { PlusIcon } from './Icons'
 import { TaskForm } from './TaskForm'
 import { TodayProgress } from './TodayProgress'
+import { TodaySuggestion } from './TodaySuggestion'
 import { useHouseStreak } from '../state/useHouseStreak'
 import { DAY_CLOSED_KEY, dayPhase, shouldCelebrateDay } from '../lib/todayMoment'
 import { firstName } from '../lib/format'
@@ -373,6 +374,7 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
       </header>
 
       {totalToday > 0 && <TodayProgress handled={handledToday} total={totalToday} streak={streak} />}
+      <TodaySuggestion />
 
       {candidates.length > 0 && (
         <section className="minutes-picker" aria-label={t.today.minutesAria}>
