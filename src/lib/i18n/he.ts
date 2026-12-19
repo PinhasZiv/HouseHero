@@ -240,6 +240,7 @@ export const he = {
   },
 
   taskForm: {
+    lighterDay: (day: string) => `להתחיל ביום פנוי יותר: ${day}`,
     cadence: 'כל כמה זמן',
     cadenceOption: { once: 'פעם אחת', daily: 'כל יום', weekly: 'כל שבוע', biweekly: 'כל שבועיים', monthly: 'כל חודש', custom: 'מותאם' },
     templates: 'רעיונות',
@@ -312,6 +313,13 @@ export const he = {
   },
 
   week: {
+    spread: 'לפזר את העומס',
+    spreadTitle: 'הצעה לפיזור השבוע',
+    spreadBody: 'כל משימה זזה רק בכמה ימים, בתוך הקצב שלה. שום דבר לא משתנה עד שלוחצים אישור.',
+    spreadNone: 'לא מצאתי הזזה שמקלה על היום העמוס בלי להעמיס יום אחר. משימות מאוחרות, משימות בימים קבועים ומשימות חד-פעמיות לא זזות.',
+    spreadMove: (from: string, to: string) => `${from} ← ${to}`,
+    spreadConfirm: (n: number) => (n === 1 ? 'אישור, להזיז משימה אחת' : `אישור, להזיז ${n} משימות`),
+    spreadDone: (n: number) => (n === 1 ? 'משימה אחת הוזזה.' : `${n} משימות הוזזו.`),
     title: 'השבוע',
     subtitle: 'מה מחכה בכל יום, לפי הקצב של כל משימה.',
     dayAria: (day: string, n: number) => `${day}: ${n === 0 ? 'אין משימות' : n === 1 ? 'משימה אחת' : `${n} משימות`}`,

@@ -25,6 +25,7 @@ import { firstName } from '../lib/format'
 import { DayClosed } from './DayClosed'
 import { CleanHouse } from './Illustrations'
 import { MINUTE_BUDGETS, minutesOf, pickForMinutes, pickNext, totalMinutes, urgencyScore, type Candidate, type Tier } from '../lib/nextUp'
+import { useFirstDueSuggester } from '../state/useFirstDue'
 
 /** How often to re-check whether a snooze has run out while the screen is open. */
 const SNOOZE_TICK_MS = 30_000
@@ -64,6 +65,7 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
   const [adding, setAdding] = useState(false)
   const [members, setMembers] = useState<Member[]>([])
   const addTask = useAddTask()
+  const suggestDue = useFirstDueSuggester()
   const { end: endPause } = usePause()
   const pastStreak = useHouseStreak()
   // A notification about a single task carries its id - that card gets
@@ -616,6 +618,7 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
             await addTask(draft)
             setAdding(false)
           }}
+          suggestFirstDue={suggestDue}
         />
       )}
 

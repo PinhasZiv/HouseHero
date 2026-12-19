@@ -47,6 +47,9 @@ interface TaskFormProps {
   /** Only offered while editing - reopens the form as a new task pre-filled
    *  from the saved version of this one (any unsaved edits are dropped). */
   onDuplicate?: () => void
+  /** For a new every-X-days task: the lightest first day for that interval
+   *  (lib/planner.ts), offered as a one-tap change, never applied alone. */
+  suggestFirstDue?: (intervalDays: number) => string
 }
 
 const INTERVAL_PRESETS = [1, 7, 14, 30]
@@ -79,6 +82,7 @@ export function TaskForm({
   onSave,
   onDelete,
   onDuplicate,
+  suggestFirstDue,
 }: TaskFormProps) {
   const { t, language } = useI18n()
   const source = existing ?? duplicateFrom
@@ -173,6 +177,14 @@ export function TaskForm({
     if (!pointsChosen) setPoints(pointsForDuration(template.durationMinutes))
     document.getElementById('task-title')?.focus()
   }
+
+  const lighterDay =
+    !source && suggestFirstDue && taskType === 'recurring' && recurrenceMode === 'interval' && intervalDays >= 1
+      ? (() => {
+          const day = suggestFirstDue(intervalDays)
+          return day !== dueDate ? day : null
+        })()
+      : null
 
   async function save(event: React.FormEvent) {
     event.preventDefault()
@@ -678,6 +690,11 @@ export function TaskForm({
                   onChange={(event) => setDueDate(event.target.value || today)}
                 />
                 <small>{formatDate(dueDate, language)}</small>
+                {lighterDay && (
+                  <button type="button" className="link-button lighter-day" onClick={() => setDueDate(lighterDay)}>
+                    {t.taskForm.lighterDay(formatDate(lighterDay, language))}
+                  </button>
+                )}
               </label>
             )}
 

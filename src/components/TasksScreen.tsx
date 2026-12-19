@@ -16,6 +16,7 @@ import { PlusIcon } from './Icons'
 import { useToast } from './Toast'
 import { useI18n } from '../lib/i18n'
 import type { Member, Task } from '../lib/types'
+import { useFirstDueSuggester } from '../state/useFirstDue'
 
 type OwnerFilter = 'all' | 'mine' | 'everyone' | 'others'
 
@@ -31,6 +32,7 @@ export function TasksScreen() {
   const { skip, undo: undoSkip } = useSkip()
   const toast = useToast()
   const createTask = useAddTask()
+  const suggestDue = useFirstDueSuggester()
   const [members, setMembers] = useState<Member[]>([])
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<Task | null>(null)
@@ -395,7 +397,7 @@ export function TasksScreen() {
       </button>
 
       {adding && (
-        <TaskForm today={today} members={members} onCancel={() => setAdding(false)} onSave={addTask} />
+        <TaskForm today={today} members={members} onCancel={() => setAdding(false)} onSave={addTask} suggestFirstDue={suggestDue} />
       )}
       {editing && (
         <TaskForm
