@@ -26,6 +26,8 @@ interface TaskCardProps {
   /** Leaves out the "today" badge - for a list whose own heading already
    *  says every card in it is due today. */
   hideDueBadge?: boolean
+  /** The one task Today suggests doing next. */
+  nextUp?: boolean
   completedBy?: CompletedBy
   assignedName?: string | null
   /** Resolves to false (rather than throwing) when the completion failed - the
@@ -85,6 +87,7 @@ export function TaskCard({
   today,
   spaceName,
   hideDueBadge = false,
+  nextUp = false,
   completedBy,
   assignedName,
   onComplete,
@@ -261,7 +264,7 @@ export function TaskCard({
 
   return (
     <article
-      className={`task-card task-${shownStatus} ${justCompleted ? 'task-just-completed' : ''} ${highlighted ? 'task-highlight' : ''}`}
+      className={`task-card task-${shownStatus} ${justCompleted ? 'task-just-completed' : ''} ${highlighted ? 'task-highlight' : ''} ${nextUp ? 'task-next' : ''}`}
       data-task-id={task.id}
     >
       {/* A completed task always shows its checkmark, even when this viewer
@@ -304,6 +307,7 @@ export function TaskCard({
           {info.status === 'late' && !snoozed && (
             <span className="badge badge-late">{t.task.badgeLate(info.daysLate)}</span>
           )}
+          {nextUp && <span className="badge badge-next">{t.task.badgeNext}</span>}
           {info.status === 'due' && !hideDueBadge && <span className="badge badge-due">{t.task.badgeDue}</span>}
           {info.status === 'active' && <span className="badge badge-active">{t.task.badgeActive}</span>}
           {info.status === 'paused' && <span className="badge badge-paused">{t.vacation.badge}</span>}

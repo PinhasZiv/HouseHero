@@ -1879,3 +1879,18 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .illustration-leaf { fill: var(--sage); }
 .illustration-line { fill: none; stroke: var(--text); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .illustration-light { fill: var(--surface); }
+
+/* Stage 4a: the task to do next, and "I have X minutes". */
+.task-card.task-next { box-shadow: var(--shadow), 0 0 0 2px var(--accent-bright); }
+.badge-next { background: var(--accent); color: var(--on-accent); }
+.minutes-picker { margin: -6px 0 18px; display: grid; gap: 10px; }
+.minutes-picker .chip-row { align-items: center; }
+.minutes-label { color: var(--text-muted); font-size: 0.9rem; }
+.minutes-plan { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); }
+.minutes-summary { margin: 0 0 8px; font-weight: 600; }
+.minutes-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.minutes-row { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'name done' 'meta done'; align-items: center; column-gap: 12px; }
+.minutes-name { grid-area: name; font-weight: 600; }
+.minutes-row .muted { grid-area: meta; font-size: 0.86rem; }
+.minutes-row .btn { grid-area: done; min-height: 44px; }
+.minutes-empty { margin: 0; }
