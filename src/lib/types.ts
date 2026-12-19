@@ -1,5 +1,6 @@
 import type { Language } from './i18n/types'
 import type { EndCondition, RecurrenceMode, TaskType } from './taskDue'
+import type { Room } from './rooms'
 
 export interface Profile {
   id: string
@@ -80,6 +81,11 @@ export interface Task {
   reminder_policy: ReminderPolicy | null
   cancelled_at: string | null
   expired_at: string | null
+  /** Where it happens and about how long it takes (0022). Optional here
+   *  because the columns are newer than most test fixtures; the database
+   *  always returns them, as null until someone picks a value. */
+  room?: Room | null
+  duration_minutes?: number | null
 }
 
 export type ReminderPolicyMode = 'none' | 'start_only' | 'interval' | 'daily'

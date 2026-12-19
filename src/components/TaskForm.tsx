@@ -7,6 +7,7 @@ import { useDialog } from '../lib/useDialog'
 import type { EndCondition, RecurrenceMode, TaskType } from '../lib/taskDue'
 import type { Member, ReminderPolicy, ReminderPolicyMode, Task } from '../lib/types'
 import { ConfirmSheet } from './ConfirmSheet'
+import { DURATION_PRESETS, ROOMS, guessRoom, pointsForDuration, type Room } from '../lib/rooms'
 
 export interface TaskDraft {
   title: string
@@ -27,6 +28,9 @@ export interface TaskDraft {
   startsAt: string | null
   expiresAt: string | null
   reminderPolicy: ReminderPolicy | null
+  /** Where it happens and about how long it takes - both optional. */
+  room: Room | null
+  durationMinutes: number | null
 }
 
 interface TaskFormProps {
@@ -93,6 +97,13 @@ export function TaskForm({
   const [endAfterCount, setEndAfterCount] = useState(source?.end_after_count ?? 10)
   const [endDate, setEndDate] = useState(source?.end_date ?? addDays(today, 30))
   const [points, setPoints] = useState(source?.points ?? 10)
+  // A typed name suggests a room until the person picks one themselves; the
+  // first duration picked suggests points until the person types their own.
+  // An existing task keeps whatever it already has.
+  const [room, setRoom] = useState<Room | null>(source?.room ?? null)
+  const [roomChosen, setRoomChosen] = useState(Boolean(source))
+  const [durationMinutes, setDurationMinutes] = useState<number | null>(source?.duration_minutes ?? null)
+  const [pointsChosen, setPointsChosen] = useState(Boolean(source))
   const [reminderHour, setReminderHour] = useState(source?.reminder_hour ?? 9)
   const [reminderMinute, setReminderMinute] = useState(source?.reminder_minute ?? 0)
   // New task defaults to "due today", which is almost always what is meant
@@ -223,6 +234,8 @@ export function TaskForm({
         startsAt: taskType === 'time_limited' ? new Date(startsAt).toISOString() : null,
         expiresAt: taskType === 'time_limited' ? new Date(expiresAt).toISOString() : null,
         reminderPolicy,
+        room,
+        durationMinutes,
       })
     } catch (cause) {
       setError(errorMessage(cause))
@@ -242,12 +255,56 @@ export function TaskForm({
             <input
               id="task-title"
               value={title}
-              onChange={(event) => setTitle(event.target.value)}
+              onChange={(event) => {
+                setTitle(event.target.value)
+                if (!roomChosen) setRoom(guessRoom(event.target.value))
+              }}
               placeholder={t.taskForm.namePlaceholder}
               maxLength={80}
               autoComplete="off"
             />
           </label>
+
+          <fieldset className="field">
+            <legend>{t.taskForm.room}</legend>
+            <div className="segmented segmented-wrap room-picker">
+              {ROOMS.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={room === id}
+                  className={room === id ? `segment segment-active room-${id}` : `segment room-${id}`}
+                  onClick={() => {
+                    setRoomChosen(true)
+                    setRoom(room === id ? null : id)
+                  }}
+                >
+                  {t.rooms[id]}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset className="field">
+            <legend>{t.taskForm.duration}</legend>
+            <div className="segmented">
+              {DURATION_PRESETS.map((minutes) => (
+                <button
+                  key={minutes}
+                  type="button"
+                  aria-pressed={durationMinutes === minutes}
+                  className={durationMinutes === minutes ? 'segment segment-active' : 'segment'}
+                  onClick={() => {
+                    const next = durationMinutes === minutes ? null : minutes
+                    setDurationMinutes(next)
+                    if (next !== null && !pointsChosen) setPoints(pointsForDuration(next))
+                  }}
+                >
+                  {t.taskForm.durationOption(minutes)}
+                </button>
+              ))}
+            </div>
+          </fieldset>
 
           <fieldset className="field">
             <legend>{t.taskForm.type}</legend>
@@ -534,7 +591,10 @@ export function TaskForm({
                   min={1}
                   max={1000}
                   value={points}
-                  onChange={(event) => setPoints(Number(event.target.value))}
+                  onChange={(event) => {
+                    setPointsChosen(true)
+                    setPoints(Number(event.target.value))
+                  }}
                   aria-label={t.taskForm.pointsAria}
                 />
                 <span>{t.taskForm.pointsUnit}</span>
