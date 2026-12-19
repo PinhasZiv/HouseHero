@@ -51,7 +51,7 @@ test.describe('converting a completed recurring task to one-time', () => {
     await expect(page.locator('.task-card', { hasText: 'לאסוף AirTag' })).toBeVisible()
 
     await cardAction(page.locator('.task-card', { hasText: 'לאסוף AirTag' }), 'עריכת לאסוף AirTag')
-    await page.getByRole('button', { name: 'חד-פעמית' }).click()
+    await page.getByRole('button', { name: 'פעם אחת', exact: true }).click()
     await page.locator('.sheet').getByRole('button', { name: 'שמירה' }).click()
 
     // The save is async - checking db right after the click raced it.
@@ -83,7 +83,7 @@ test.describe('converting a completed recurring task to one-time', () => {
     await openHome(page, 'משימות')
 
     await cardAction(page.locator('.task-card', { hasText: 'לשטוף כלים' }), 'עריכת לשטוף כלים')
-    await page.getByRole('button', { name: 'חד-פעמית' }).click()
+    await page.getByRole('button', { name: 'פעם אחת', exact: true }).click()
     await page.locator('.sheet').getByRole('button', { name: 'שמירה' }).click()
 
     // Wait for the save to land, or is_done would trivially still be false.

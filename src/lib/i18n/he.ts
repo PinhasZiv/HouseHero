@@ -239,6 +239,10 @@ export const he = {
   },
 
   taskForm: {
+    cadence: 'כל כמה זמן',
+    cadenceOption: { once: 'פעם אחת', daily: 'כל יום', weekly: 'כל שבוע', biweekly: 'כל שבועיים', monthly: 'כל חודש', custom: 'מותאם' },
+    templates: 'רעיונות',
+    templatesAria: 'משימות בית נפוצות',
     room: 'איפה',
     duration: 'כמה זמן בערך',
     durationOption: (minutes: number) => (minutes >= 60 ? `${minutes / 60} ש'` : `${minutes} דק'`),
@@ -307,7 +311,20 @@ export const he = {
     errorFinalReminder: 'התזכורת האחרונה צריכה להיות בין דקה ל-1440 דקות לפני הסיום.',
   },
 
+  organizeRooms: {
+    open: 'סידור לפי חדרים',
+    openAria: (n: number) => `סידור ${n === 1 ? 'משימה אחת' : `${n} משימות`} בלי חדר`,
+    title: 'לאיזה חדר שייכת כל משימה?',
+    body: 'ניחשתי לפי השם. אפשר לשנות לפני השמירה, ומשימה שנשארת בלי חדר לא משתנה.',
+    roomFor: (name: string) => `החדר של ${name}`,
+    noRoom: 'בלי חדר',
+    save: (n: number) => (n === 0 ? 'שמירה' : n === 1 ? 'שמירת משימה אחת' : `שמירת ${n} משימות`),
+    saved: (n: number) => (n === 1 ? 'משימה אחת קיבלה חדר.' : `${n} משימות קיבלו חדר.`),
+  },
+
   tasks: {
+    groupByRoom: 'קיבוץ לפי חדר',
+    noRoomGroup: 'בלי חדר',
     searchPlaceholder: 'חיפוש משימה',
     searchAria: 'חיפוש במשימות',
     roomFilterAria: 'סינון לפי חדר',

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb, type FakeTask } from './support/mockSupabase'
 import { cardAction } from './support/cardAction'
 import { openHome } from './support/nav'
+import { openMoreOptions } from './support/taskForm'
 
 // Where a task happens and about how long it takes (0022): the form guesses
 // the room from the name, a duration suggests the points, the card shows
@@ -40,6 +41,7 @@ test('the new-task form guesses the room from the name, and a duration suggests 
   await form.locator('#task-title').fill('לשטוף כלים')
   await expect(form.getByRole('button', { name: 'מטבח' })).toHaveAttribute('aria-pressed', 'true')
 
+  await openMoreOptions(form)
   await form.getByRole('button', { name: "15 דק'" }).click()
   await expect(form.getByLabel('כמה נקודות המשימה שווה')).toHaveValue('10')
 
@@ -61,6 +63,7 @@ test('a room picked by hand is kept, and points typed by hand are kept', async (
   await expect(form.getByRole('button', { name: 'סלון' })).toHaveAttribute('aria-pressed', 'true')
   await expect(form.getByRole('button', { name: 'מטבח' })).toHaveAttribute('aria-pressed', 'false')
 
+  await openMoreOptions(form)
   await form.getByLabel('כמה נקודות המשימה שווה').fill('7')
   await form.getByRole('button', { name: "30 דק'" }).click()
   await expect(form.getByLabel('כמה נקודות המשימה שווה')).toHaveValue('7')

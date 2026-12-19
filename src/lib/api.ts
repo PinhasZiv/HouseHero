@@ -633,6 +633,14 @@ export async function fetchStatsSkips(
 
 /** Changes how often a task repeats, with the next due date that follows
  *  from it - see planIntervalChange(). */
+/** Sets only the room, for the "organize by room" sheet - nothing else on
+ *  the task changes. */
+export async function setTaskRoom(taskId: string, room: Room | null): Promise<Task> {
+  const { data, error } = await supabase.from('tasks').update({ room }).eq('id', taskId).select().single()
+  if (error) throw error
+  return data as Task
+}
+
 export async function updateTaskInterval(taskId: string, intervalDays: number, dueDate: string): Promise<Task> {
   const { data, error } = await supabase
     .from('tasks')

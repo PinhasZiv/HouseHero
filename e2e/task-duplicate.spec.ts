@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb } from './support/mockSupabase'
 import { cardAction } from './support/cardAction'
 import { openHome } from './support/nav'
+import { openMoreOptions } from './support/taskForm'
 
 // Duplicating works for every task type from the edit form - the shortcut for
 // a task that has to happen more than once a day (morning and evening ear
@@ -88,6 +89,7 @@ test.describe('duplicating a task', () => {
     await expect(page.locator('#task-title')).toHaveValue('טיפות אוזניים בוקר')
 
     await page.locator('#task-title').fill('טיפות אוזניים ערב')
+    await openMoreOptions(page)
     await page.getByLabel('שעת התזכורת של המשימה').fill('20:00')
     await page.locator('.sheet').getByRole('button', { name: 'הוספת משימה' }).click()
 

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb, type FakeTask } from './support/mockSupabase'
 import { cardAction } from './support/cardAction'
 import { openHome } from './support/nav'
+import { openCustomSchedule } from './support/taskForm'
 
 // A time-limited task: relevant only inside a start/end window, reminding on
 // its own cadence within it, and settling into scheduled/active/expired
@@ -71,6 +72,7 @@ test.describe('creating a time-limited task', () => {
     await page.getByRole('button', { name: 'הוספת המשימה הראשונה' }).click()
 
     await page.locator('#task-title').fill('לקנות חלב בדרך הביתה')
+    await openCustomSchedule(page)
     await page.getByRole('button', { name: 'מוגבלת בזמן' }).click()
     await page.getByRole('button', { name: 'כל X' }).click()
     await page.locator('.sheet').getByRole('button', { name: 'הוספת משימה' }).click()
@@ -99,6 +101,7 @@ test.describe('creating a time-limited task', () => {
     await page.getByRole('button', { name: 'הוספת המשימה הראשונה' }).click()
 
     await page.locator('#task-title').fill('לאסוף חבילה מהדואר')
+    await openCustomSchedule(page)
     await page.getByRole('button', { name: 'מוגבלת בזמן' }).click()
     await page.getByRole('button', { name: 'כל X' }).click()
     await page.getByRole('button', { name: 'ימים', exact: true }).click()
