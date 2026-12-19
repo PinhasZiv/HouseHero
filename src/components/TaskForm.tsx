@@ -691,7 +691,7 @@ export function TaskForm({
                 />
                 <small>{formatDate(dueDate, language)}</small>
                 {lighterDay && (
-                  <button type="button" className="link-button" onClick={() => setDueDate(lighterDay)}>
+                  <button type="button" className="link-button lighter-day" onClick={() => setDueDate(lighterDay)}>
                     {t.taskForm.lighterDay(formatDate(lighterDay, language))}
                   </button>
                 )}
