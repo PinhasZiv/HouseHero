@@ -593,6 +593,9 @@ export interface StatsCompletion {
    *  calendar day, so this is what a person's own completion breakdown
    *  shows the time of. */
   created_at: string
+  /** When it was marked in the app (0016) - for a backdated completion that
+   *  is later than created_at's day. What the reminder-time suggestion reads. */
+  logged_at?: string
   /** The task's own due_date at the moment of this completion - captured for
    *  undo, and reused here to tell whether it landed on time or late without
    *  needing a separate column of its own. */
@@ -640,6 +643,18 @@ export async function rescheduleOccurrence(taskId: string, dueDate: string, toda
   return data as Task
 }
 
+/** Moves the task's reminder time, for everyone in the space. */
+export async function updateTaskReminderTime(taskId: string, hour: number, minute: number): Promise<Task> {
+  const { data, error } = await supabase
+    .from('tasks')
+    .update({ reminder_hour: hour, reminder_minute: minute })
+    .eq('id', taskId)
+    .select()
+    .single()
+  if (error) throw error
+  return data as Task
+}
+
 export async function updateTaskInterval(taskId: string, intervalDays: number, dueDate: string): Promise<Task> {
   const { data, error } = await supabase
     .from('tasks')
@@ -655,7 +670,7 @@ export async function fetchStatsCompletions(spaceId: string): Promise<StatsCompl
   const { data, error } = await supabase
     .from('task_completions')
     .select(
-      'task_id, user_id, points_awarded, completed_on, created_at, prev_due_date, completion_group, ' +
+      'task_id, user_id, points_awarded, completed_on, created_at, logged_at, prev_due_date, completion_group, ' +
         'task:tasks(title, task_type, recurrence_mode, interval_days, weekly_days)',
     )
     .eq('space_id', spaceId)

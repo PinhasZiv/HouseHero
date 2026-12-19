@@ -33,10 +33,13 @@ export function CadenceSuggestionItem({
   task,
   suggestion,
   onDismiss,
+  onApplied,
 }: {
   task: Task
   suggestion: CadenceSuggestion
   onDismiss: () => void
+  /** Called once the change is saved. */
+  onApplied?: () => void
 }) {
   const { today, patchTask } = useApp()
   const { t, language } = useI18n()
@@ -47,6 +50,7 @@ export function CadenceSuggestionItem({
     try {
       patchTask(await api.updateTaskInterval(task.id, plan.interval_days, plan.due_date))
       toast.show(t.stats.intervalChanged(task.title, describeInterval(plan.interval_days, language)))
+      onApplied?.()
     } catch (cause) {
       toast.showError(cause)
     }
