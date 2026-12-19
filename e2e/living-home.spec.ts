@@ -28,15 +28,27 @@ async function seed(page: Page, db: FakeDb) {
   await installSupabaseMock(page, db)
 }
 
-// Jerusalem is UTC+2 in winter.
-for (const [utc, phase] of [
-  ['2026-12-20T06:30:00Z', 'morning'],
-  ['2026-12-20T12:00:00Z', 'noon'],
-  ['2026-12-20T17:00:00Z', 'evening'],
-  ['2026-12-20T21:30:00Z', 'night'],
+/** A moment yesterday at the given hour in Jerusalem. Yesterday, not some
+ *  fixed date: the seeded session is only valid until an hour from now, so
+ *  a frozen clock in the future would sign the app out. */
+function yesterdayAt(hour: number): number {
+  const [y, m, d] = dayIn(Date.now()).split('-').map(Number)
+  for (const offset of [2, 3]) {
+    const time = Date.UTC(y, m - 1, d - 1, hour - offset, 30)
+    const shown = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Jerusalem' }).format(new Date(time)))
+    if (shown === hour) return time
+  }
+  throw new Error(`no Jerusalem offset gives ${hour}:30`)
+}
+
+for (const [hour, phase] of [
+  [8, 'morning'],
+  [14, 'noon'],
+  [19, 'evening'],
+  [23, 'night'],
 ] as const) {
-  test(`Today's band reads ${phase} at ${utc}`, async ({ page }) => {
-    const now = Date.parse(utc)
+  test(`Today's band reads ${phase} at ${hour}:30`, async ({ page }) => {
+    const now = yesterdayAt(hour)
     await seed(page, makeFakeDb({ tasks: [task('t', 'להכניס מדיח', dayIn(now))] }))
     await page.clock.install({ time: now })
     await page.goto('/')
