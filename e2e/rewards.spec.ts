@@ -243,7 +243,7 @@ test.describe('rewards', () => {
     await page.goto('/')
     await openHome(page, 'תגמולים')
 
-    const card = page.locator('section.task-group .task-card', { hasText: 'ערב סרט ביחד' })
+    const card = page.locator('.task-card.reward-shared', { hasText: 'ערב סרט ביחד' })
     await expect(card.locator('.chip-shared')).toHaveText('משותף')
     await expect(card).toContainText('השבוע צברתם יחד 40 מתוך 40')
     await expect(card.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40')
@@ -310,7 +310,7 @@ test.describe('rewards', () => {
 
     await expect.poll(() => db.rewards.length).toBe(1)
     expect(db.rewards[0]).toMatchObject({ title: 'ערב סרט ביחד', cost: 80, kind: 'shared' })
-    await expect(page.locator('section.task-group .task-card', { hasText: 'ערב סרט ביחד' })).toContainText('השבוע צברתם יחד 0 מתוך 80')
+    await expect(page.locator('.task-card.reward-shared', { hasText: 'ערב סרט ביחד' })).toContainText('השבוע צברתם יחד 0 מתוך 80')
   })
 })
 
