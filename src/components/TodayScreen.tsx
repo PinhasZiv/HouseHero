@@ -439,7 +439,6 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
               key={task.id}
               highlighted={task.id === highlightId}
               nextUp={remaining > 1 && task.id === next?.task.id}
-              nextUp={remaining > 1 && task.id === next?.task.id}
               task={task}
               today={today}
               spaceName={showSpaceNames ? spaceNames.get(task.space_id) : undefined}
@@ -478,6 +477,7 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
             <TaskCard
               key={task.id}
               highlighted={task.id === highlightId}
+              nextUp={remaining > 1 && task.id === next?.task.id}
               task={task}
               today={today}
               spaceName={showSpaceNames ? spaceNames.get(task.space_id) : undefined}
