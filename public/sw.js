@@ -24,8 +24,36 @@ const META_KEY = `${SCOPE_PATH}__househero_meta__`
 // action button titles are drawn locally - they never went through that path,
 // so they need their own tiny lookup by the same `lang` field.
 const ACTION_LABELS = {
-  he: { open: 'פתיחת הרשימה', snooze: 'השהיה' },
-  en: { open: 'Open list', snooze: 'Snooze' },
+  he: {
+    open: 'פתיחת הרשימה',
+    snooze: 'השהיה',
+    done: 'בוצע',
+    failedTitle: 'לא הצלחתי לסמן',
+    failedBody: 'אפשר לפתוח את האפליקציה ולסמן שם.',
+    usedTitle: 'כבר טופל',
+    usedBody: 'הכפתור הזה כבר נלחץ. שום דבר לא השתנה.',
+  },
+  en: {
+    open: 'Open list',
+    snooze: 'Snooze',
+    done: 'Done',
+    failedTitle: 'Could not mark it done',
+    failedBody: 'Open the app to mark it there.',
+    usedTitle: 'Already taken care of',
+    usedBody: 'This button was already used. Nothing changed.',
+  },
+}
+
+/** The "Done" button posts only to the project's own complete-from-push
+ *  function, over https - never to any other address a payload might name. */
+function isDoneUrl(value) {
+  if (typeof value !== 'string') return false
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && url.pathname === '/functions/v1/complete-from-push' && !url.search && !url.hash
+  } catch {
+    return false
+  }
 }
 
 /**
@@ -154,6 +182,8 @@ self.addEventListener('push', (event) => {
   // did in PlantShare.
   const informational = Boolean(payload.test || (payload.tab && payload.tab !== 'plants'))
   const labels = ACTION_LABELS[payload.lang] || ACTION_LABELS.he
+  const canMarkDone =
+    !informational && Boolean(payload.taskId) && typeof payload.actionToken === 'string' && isDoneUrl(payload.doneUrl)
   const options = {
     body: payload.body || '',
     // The interface is Hebrew by default, so the notification is laid out
@@ -174,14 +204,22 @@ self.addEventListener('push', (event) => {
       spaceId: payload.spaceId || null,
       taskId: payload.taskId || null,
       url: notificationUrl(payload),
+      lang: payload.lang || 'he',
+      dir: payload.dir || 'rtl',
+      tag: payload.tag || 'househero',
+      // Only on a reminder about exactly one task (see send-reminders).
+      actionToken: canMarkDone ? payload.actionToken : null,
+      doneUrl: canMarkDone ? payload.doneUrl : null,
     },
     // A test notification has no real due tasks behind it, so the Snooze
     // action - which opens the app straight to a duration picker for
     // whatever is currently due - would just land on an empty picker.
+    // A reminder about one task trades "Open list" for "Done" - tapping the
+    // notification itself still opens the list. Phones show two buttons.
     actions: informational
       ? [{ action: 'open', title: labels.open }]
       : [
-          { action: 'open', title: labels.open },
+          canMarkDone ? { action: 'done', title: labels.done } : { action: 'open', title: labels.open },
           { action: 'snooze', title: labels.snooze },
         ],
   }
@@ -189,8 +227,46 @@ self.addEventListener('push', (event) => {
   event.waitUntil(self.registration.showNotification(title, options))
 })
 
+/**
+ * The "Done" button: sends the push's one-time token to complete-from-push and
+ * puts a quiet note in the tray saying what happened - the task and its
+ * points, or that nothing changed. No sound, nothing left pinned.
+ */
+async function markDone(data) {
+  const labels = ACTION_LABELS[data.lang] || ACTION_LABELS.he
+  let note = { title: labels.failedTitle, body: labels.failedBody }
+  try {
+    const response = await fetch(data.doneUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: data.actionToken }),
+    })
+    const result = await response.json().catch(() => ({}))
+    if (response.status === 409) note = { title: labels.usedTitle, body: labels.usedBody }
+    else if (typeof result.title === 'string' && typeof result.body === 'string') note = { title: result.title, body: result.body }
+  } catch {
+    // Offline or the server is down: the failure note says to use the app.
+  }
+  return self.registration.showNotification(note.title, {
+    body: note.body,
+    lang: data.lang,
+    dir: data.dir,
+    tag: data.tag,
+    silent: true,
+    requireInteraction: false,
+    icon: `${SCOPE_PATH}icons/icon-192.png`,
+    badge: `${SCOPE_PATH}icons/badge-96.png`,
+    data: { url: data.url },
+  })
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
+  const data = event.notification.data || {}
+  if (event.action === 'done' && data.actionToken && isDoneUrl(data.doneUrl)) {
+    event.waitUntil(markDone(data))
+    return
+  }
   const base = (event.notification.data && event.notification.data.url) || SCOPE_PATH
   // The Snooze action opens straight into the in-app duration picker for
   // whatever is due right now - there is no single task to target from a

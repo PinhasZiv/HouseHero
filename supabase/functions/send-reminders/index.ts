@@ -34,6 +34,7 @@ import {
   type WeeklyReport,
 } from '../_shared/weeklyReport.ts'
 import { sendPush, type PushTarget } from '../_shared/webpush.ts'
+import { signActionToken } from '../_shared/pushAction.ts'
 
 interface Profile {
   id: string
@@ -106,6 +107,23 @@ async function pushToSubscriptions(
     }
   }
   return sent
+}
+
+/** Where a notification's "Done" button sends its token. */
+const DONE_URL = `${Deno.env.get('SUPABASE_URL') ?? ''}/functions/v1/complete-from-push`
+
+/**
+ * The "Done" button's part of a push about exactly one task: a signed
+ * one-time token for this person, task and due date, and where to send it.
+ * A push about several tasks gets none - one tap can't say which.
+ */
+async function doneAction(
+  secret: string,
+  userId: string,
+  task: { id: string; due_date: string | null } | undefined,
+): Promise<{ actionToken?: string; doneUrl?: string }> {
+  if (!task?.due_date) return {}
+  return { actionToken: await signActionToken(secret, { userId, taskId: task.id, dueDate: task.due_date }), doneUrl: DONE_URL }
 }
 
 Deno.serve(async (request) => {
@@ -309,6 +327,7 @@ Deno.serve(async (request) => {
       spaceId: claimed[0].task.space_id,
       taskId: claimed.length === 1 ? claimed[0].task.id : undefined,
       taskCount: claimed.length,
+      ...(claimed.length === 1 ? await doneAction(config.cronSecret, userId, claimed[0].task) : {}),
     }
 
     sentCount += await pushToSubscriptions(subs, payload, config.vapid)
@@ -381,6 +400,7 @@ Deno.serve(async (request) => {
           spaceId: task?.space_id ?? null,
           taskId: outcome.taskId,
           taskCount: 1,
+          ...(await doneAction(config.cronSecret, outcome.userId, task)),
         },
         config.vapid,
       )

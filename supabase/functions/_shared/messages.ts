@@ -161,3 +161,24 @@ export function composeAssignment(
     body: byName ? `${byName} שייך/ה לך את "${taskName}".` : `שויכה לך המשימה "${taskName}".`,
   }
 }
+
+/** The quiet notification that replaces a reminder after its "Done" button:
+ *  what happened, so nobody wonders whether the tap counted. */
+export function composeDoneFromPush(
+  outcome: { status: 'done'; title: string; points: number } | { status: 'already_handled' } | { status: 'failed' },
+  language: Language,
+): { title: string; body: string } {
+  if (outcome.status === 'done') {
+    return language === 'en'
+      ? { title: `${outcome.title} - done`, body: `+${outcome.points} points` }
+      : { title: `${outcome.title} סומנה`, body: `+${outcome.points} נקודות` }
+  }
+  if (outcome.status === 'already_handled') {
+    return language === 'en'
+      ? { title: 'Already taken care of', body: 'This task was done or moved since the reminder. Nothing changed.' }
+      : { title: 'כבר טופל', body: 'המשימה בוצעה או הוזזה מאז התזכורת. שום דבר לא השתנה.' }
+  }
+  return language === 'en'
+    ? { title: 'Could not mark it done', body: 'Open the app to mark it there.' }
+    : { title: 'לא הצלחתי לסמן', body: 'אפשר לפתוח את האפליקציה ולסמן שם.' }
+}
