@@ -70,11 +70,11 @@ test('"I have X minutes" fills the time, late first, and lets you tick one off',
   await page.goto('/')
 
   const picker = page.getByRole('group', { name: 'משימות לזמן פנוי' })
-  await picker.getByRole('button', { name: '5 דקות' }).click()
+  await picker.getByRole('button', { name: '5 דקות', exact: true }).click()
   const plan = page.locator('.minutes-plan')
   await expect(plan.locator('.minutes-name')).toHaveText(['להכניס מדיח'])
 
-  await picker.getByRole('button', { name: '30 דקות' }).click()
+  await picker.getByRole('button', { name: '30 דקות', exact: true }).click()
   await expect(plan.locator('.minutes-name')).toHaveText(['לנקות שירותים', 'להכניס מדיח', 'לקפל כביסה'])
   await expect(plan.locator('.minutes-summary')).toHaveText('3 משימות, בערך 25 דקות')
   await expect(plan.locator('.minutes-row', { hasText: 'לקפל כביסה' })).toContainText('מוקדם')
@@ -86,13 +86,13 @@ test('"I have X minutes" fills the time, late first, and lets you tick one off',
   await expect.poll(() => db.tasks.find((row) => row.id === 'dish')?.last_completed_date).toBe(appToday())
 
   // A second tap on the same chip folds the list away.
-  await picker.getByRole('button', { name: '30 דקות' }).click()
+  await picker.getByRole('button', { name: '30 דקות', exact: true }).click()
   await expect(plan).toHaveCount(0)
 })
 
 test('says so when nothing fits the time', async ({ page }) => {
   await seed(page, makeFakeDb({ tasks: [task('cook', 'לבשל לשבוע', { duration_minutes: 60 }), task('bill', 'לשלם חשבון')] }))
   await page.goto('/')
-  await page.getByRole('group', { name: 'משימות לזמן פנוי' }).getByRole('button', { name: '5 דקות' }).click()
+  await page.getByRole('group', { name: 'משימות לזמן פנוי' }).getByRole('button', { name: '5 דקות', exact: true }).click()
   await expect(page.locator('.minutes-empty')).toHaveText('אין משימה פתוחה שנכנסת ב-5 דקות. משימה בלי הערכת זמן נחשבת 15 דקות.')
 })
