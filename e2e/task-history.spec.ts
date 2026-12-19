@@ -7,6 +7,7 @@ import {
   seedSession,
   type FakeDb,
 } from './support/mockSupabase'
+import { openHome } from './support/nav'
 
 /** A date `offset` days from "today" as the app itself sees it - the fake
  *  profile's own timezone, which runs ahead of UTC late in the evening. */
@@ -108,7 +109,7 @@ test.describe('task completion history', () => {
 
     // The pencil icon reaches the edit form; tapping the card body opened
     // history instead, exactly like on the Today screen.
-    await page.getByRole('button', { name: 'משימות' }).click()
+    await openHome(page, 'משימות')
     await page.locator('.completed-group summary').click()
     const tasksCard = page.locator('.task-card', { hasText: 'לשטוף כלים' })
     await tasksCard.getByRole('button', { name: 'עריכת לשטוף כלים' }).click()
@@ -153,7 +154,7 @@ test.describe('task completion history', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'משימות' }).click()
+    await openHome(page, 'משימות')
 
     await page.locator('.task-card', { hasText: 'להשקות צמחים' }).locator('.task-main').click()
 
@@ -205,7 +206,7 @@ test.describe('task completion history', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'משימות' }).click()
+    await openHome(page, 'משימות')
 
     await page.locator('.task-card', { hasText: 'להוציא זבל' }).locator('.task-main').click()
     await expect(page.getByText('עוד לא בוצעה אף פעם.')).toBeVisible()

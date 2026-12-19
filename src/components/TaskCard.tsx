@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { celebrateAt, failAt } from '../lib/celebrate'
+import { createLongPress } from '../lib/longPress'
 import { classify, daysBetween, withPause } from '../lib/taskDue'
 import {
   formatSnoozeUntil,
@@ -28,6 +29,10 @@ interface TaskCardProps {
   /** Resolves to false (rather than throwing) when the completion failed - the
    *  card celebrates only on true, and shows a failure mark otherwise. */
   onComplete?: () => Promise<boolean | void>
+  /** Holding the checkbox instead of tapping it: complete it some other way
+   *  (someone else did it, or several people did). Same result contract as
+   *  onComplete. */
+  onCompleteWith?: () => Promise<boolean | void>
   /**
    * The caller decides whether to offer this - based on whether the task was
    * actually completed by whoever is looking at the screen right now. The
@@ -81,6 +86,7 @@ export function TaskCard({
   completedBy,
   assignedName,
   onComplete,
+  onCompleteWith,
   onUndo,
   onOpen,
   onEdit,
@@ -112,16 +118,11 @@ export function TaskCard({
   const canCheck = !isChecked && Boolean(onComplete)
   const canUncheck = isChecked && shownStatus === 'completed_today' && Boolean(onUndo)
 
-  async function complete(event: React.MouseEvent<HTMLButtonElement>) {
-    if (!onComplete || busy) return
-    const rect = event.currentTarget.getBoundingClientRect()
-    // A keyboard-triggered click carries clientX/clientY of 0 rather than a
-    // real tap position, so the effect falls back to the button's own center.
-    const x = event.clientX || rect.left + rect.width / 2
-    const y = event.clientY || rect.top + rect.height / 2
+  async function runCompletion(action: () => Promise<boolean | void>, x: number, y: number) {
+    if (busy) return
     setBusy(true)
     try {
-      const ok = await onComplete()
+      const ok = await action()
       if (ok === true) {
         setJustCompleted(true)
         celebrateAt(x, y, task.points)
@@ -135,6 +136,30 @@ export function TaskCard({
     }
   }
 
+  // Where the effect plays: the tap itself, or - for a keyboard-triggered
+  // click, which carries clientX/clientY of 0 - the checkbox's own center.
+  const pressPoint = useRef({ x: 0, y: 0 })
+  function pointFrom(event: { clientX: number; clientY: number; currentTarget: Element }) {
+    const rect = event.currentTarget.getBoundingClientRect()
+    return { x: event.clientX || rect.left + rect.width / 2, y: event.clientY || rect.top + rect.height / 2 }
+  }
+
+  const onCompleteWithRef = useRef(onCompleteWith)
+  onCompleteWithRef.current = onCompleteWith
+  const longPress = useRef(
+    createLongPress(() => {
+      const action = onCompleteWithRef.current
+      if (action) void runCompletion(action, pressPoint.current.x, pressPoint.current.y)
+    }),
+  )
+  useEffect(() => () => longPress.current.cancel(), [])
+
+  function complete(event: React.MouseEvent<HTMLButtonElement>) {
+    if (!onComplete) return
+    const { x, y } = pointFrom(event)
+    return runCompletion(onComplete, x, y)
+  }
+
   async function undo() {
     if (!onUndo || busy) return
     setBusy(true)
@@ -146,6 +171,8 @@ export function TaskCard({
   }
 
   async function toggle(event: React.MouseEvent<HTMLButtonElement>) {
+    // The click that ends a press-and-hold is part of that gesture.
+    if (longPress.current.consumeFired()) return
     if (canCheck) return complete(event)
     if (canUncheck) return undo()
   }
@@ -225,6 +252,18 @@ export function TaskCard({
           type="button"
           className={`task-checkbox ${isChecked ? 'task-checkbox-checked' : ''}`}
           onClick={toggle}
+          onPointerDown={(event) => {
+            if (!canCheck || !onCompleteWith || event.button !== 0) return
+            pressPoint.current = pointFrom(event)
+            longPress.current.start()
+          }}
+          onPointerUp={() => longPress.current.cancel()}
+          onPointerLeave={() => longPress.current.cancel()}
+          onPointerCancel={() => longPress.current.cancel()}
+          // A held finger opens the phone's own menu otherwise.
+          onContextMenu={(event) => {
+            if (onCompleteWith) event.preventDefault()
+          }}
           disabled={busy || (!canCheck && !canUncheck)}
           aria-pressed={isChecked}
           aria-label={isChecked ? t.task.unwaterAria(task.title) : t.task.completeAria(task.title)}

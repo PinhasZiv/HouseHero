@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import * as api from '../lib/api'
-import type { CompletionChoice } from '../lib/api'
 import { classify, compareByCompletion, compareBySchedule, daysBetween, todayIn, withPause } from '../lib/taskDue'
 import { activeSnooze } from '../lib/snoozeStatus'
 import { useApp } from '../state/AppState'
 import { useSnooze } from '../state/useSnooze'
 import { useCompletion } from '../state/useCompletion'
+import { useQuickCompletion } from '../state/useQuickCompletion'
 import { useSkip } from '../state/useSkip'
 import { draftToNewTask, useAddTask } from '../state/useAddTask'
-import { CompletionSheet } from './CompletionSheet'
 import { TaskCard, completedByLabel } from './TaskCard'
 import { TaskForm, type TaskDraft } from './TaskForm'
 import { TaskHistory } from './TaskHistory'
@@ -27,7 +26,7 @@ export function TasksScreen() {
   const { tasks, currentSpace, today, session, people, profile, patchTask, removeTask, isPaused, markedToday, snoozes } = useApp()
   const { cancelSnooze } = useSnooze()
   const { t, language } = useI18n()
-  const { complete, undo } = useCompletion()
+  const { undo } = useCompletion()
   const { skip, undo: undoSkip } = useSkip()
   const toast = useToast()
   const createTask = useAddTask()
@@ -38,10 +37,7 @@ export function TasksScreen() {
   const [viewingHistory, setViewingHistory] = useState<Task | null>(null)
   const [ownerFilter, setOwnerFilter] = useState<OwnerFilter>('all')
   const [showOlderDone, setShowOlderDone] = useState(false)
-  const [completing, setCompleting] = useState<{
-    task: Task
-    resolve: (result: boolean | void) => void
-  } | null>(null)
+  const { quickComplete, pickFor, sheet: completionSheet } = useQuickCompletion()
 
   // A time-limited task's status turns on the clock, not just the calendar
   // day - without this, "scheduled" would only ever become "active" (or
@@ -52,19 +48,6 @@ export function TasksScreen() {
     const interval = window.setInterval(() => setTick((n) => n + 1), 60_000)
     return () => window.clearInterval(interval)
   }, [])
-
-  /** Opens the "who did this?" picker and resolves once a choice is made
-   *  (or the sheet is dismissed, resolving to undefined - a no-op). */
-  function requestComplete(task: Task): Promise<boolean | void> {
-    return new Promise((resolve) => setCompleting({ task, resolve }))
-  }
-
-  async function chooseCompletion(choice: CompletionChoice) {
-    if (!completing) return
-    const ok = await complete(completing.task, choice)
-    completing.resolve(ok)
-    setCompleting(null)
-  }
 
   useEffect(() => {
     if (!currentSpace) return
@@ -228,7 +211,8 @@ export function TasksScreen() {
         markedToday={markedToday.has(task.id)}
         snoozedUntil={snoozedUntil}
         onCancelSnooze={snoozedUntil ? () => cancelSnooze(task) : undefined}
-        onComplete={!task.is_done ? () => requestComplete(task) : undefined}
+        onComplete={!task.is_done ? () => quickComplete(task) : undefined}
+        onCompleteWith={!task.is_done ? () => pickFor(task) : undefined}
         onUndo={canUndo(task) ? () => undo(task) : undefined}
         onCancel={
           task.task_type === 'time_limited' && !task.is_done ? () => cancelTaskAction(task) : undefined
@@ -421,17 +405,7 @@ export function TasksScreen() {
       )}
       {viewingHistory && <TaskHistory task={viewingHistory} onClose={() => setViewingHistory(null)} />}
 
-      {completing && session && (
-        <CompletionSheet
-          task={completing.task}
-          selfId={session.user.id}
-          onChoose={chooseCompletion}
-          onClose={() => {
-            completing.resolve(undefined)
-            setCompleting(null)
-          }}
-        />
-      )}
+      {completionSheet}
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb } from './support/mockSupabase'
+import { openHome } from './support/nav'
 
 async function seed(page: import('@playwright/test').Page, db: FakeDb) {
   await seedSession(page)
@@ -20,7 +21,7 @@ test.describe('task assignment notifications', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'משימות' }).click()
+    await openHome(page, 'משימות')
     await page.getByRole('button', { name: 'הוספת המשימה הראשונה' }).click()
 
     await page.locator('#task-title').fill('לקפל כביסה')
@@ -40,7 +41,7 @@ test.describe('task assignment notifications', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'משימות' }).click()
+    await openHome(page, 'משימות')
     await page.getByRole('button', { name: 'הוספת המשימה הראשונה' }).click()
 
     await page.locator('#task-title').fill('לנקות את המטבח')
@@ -92,7 +93,7 @@ test.describe('task assignment notifications', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'משימות' }).click()
+    await openHome(page, 'משימות')
 
     await page.locator('.task-card', { hasText: 'לשאוב אבק' }).getByRole('button', { name: 'עריכת לשאוב אבק' }).click()
     await page.getByLabel('שייכת ל').selectOption({ label: 'Dana Cohen' })

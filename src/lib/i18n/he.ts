@@ -19,7 +19,12 @@ export const he = {
     rewards: 'תגמולים',
     stats: 'סטטיסטיקות',
     plants: 'צמחים',
+    home: 'הבית',
     more: 'עוד',
+  },
+
+  home: {
+    sectionsAria: 'החלפת אזור בבית',
   },
 
   common: {
@@ -60,6 +65,17 @@ export const he = {
   },
 
   today: {
+    greeting: {
+      morning: 'בוקר טוב',
+      noon: 'צהריים טובים',
+      evening: 'ערב טוב',
+      night: 'לילה טוב',
+    },
+    greetingNamed: (greeting: string, name: string) => `${greeting}, ${name}`,
+    mostUrgent: (title: string) => `הכי דחוף: ${title}`,
+    dayClosedTitle: 'סגרתם את היום',
+    dayClosedBody: 'כל מה שהיה להיום טופל.',
+    dayClosedDismiss: 'סגירה',
     titleActive: 'היום',
     titleDone: 'הכול בוצע',
     needsAction: (n: number) => `${tasksWord(n, 'he')} ${n === 1 ? 'ממתינה' : 'ממתינות'}`,
@@ -127,6 +143,7 @@ export const he = {
     duplicateAria: (name: string) => `שכפול ${name}`,
     skipAria: (name: string) => `דילוג על ${name} הפעם`,
     undoSkipAria: (name: string) => `ביטול הדילוג על ${name}`,
+    whoElse: 'מי עוד?',
     skippedLabel: 'דולגה הפעם',
     skipped: (name: string) => `דילגת על ${name} הפעם.`,
     skipUndone: (name: string) => `בוטל הדילוג על ${name}.`,

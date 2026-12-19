@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb } from './support/mockSupabase'
+import { openHome } from './support/nav'
 
 // Duplicating works for every task type from the edit form - the shortcut for
 // a task that has to happen more than once a day (morning and evening ear
@@ -75,7 +76,7 @@ test.describe('duplicating a task', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'משימות' }).click()
+    await openHome(page, 'משימות')
     await page
       .locator('.task-card', { hasText: 'טיפות אוזניים בוקר' })
       .getByRole('button', { name: 'עריכת טיפות אוזניים בוקר' })
@@ -137,7 +138,7 @@ test.describe('duplicating a task', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'משימות' }).click()
+    await openHome(page, 'משימות')
     await page.locator('.completed-group summary').click()
     await page
       .locator('.completed-group .task-card', { hasText: 'להחליף פילטר במזגן' })
@@ -170,7 +171,7 @@ test.describe('duplicating a task', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'משימות' }).click()
+    await openHome(page, 'משימות')
 
     await expect(page.locator('.task-card', { hasText: 'להאכיל את הכלבה' }).locator('.task-meta-time')).toHaveText('07:30')
     await expect(page.locator('.task-card', { hasText: 'לקנות מזון' })).toBeVisible()
@@ -181,7 +182,7 @@ test.describe('duplicating a task', () => {
     const db = makeFakeDb({ tasks: [task({ id: 'task-1', title: 'להשקות עציצים' })] })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'משימות' }).click()
+    await openHome(page, 'משימות')
     await page.getByRole('button', { name: 'הוספת משימה' }).click()
 
     await expect(page.getByRole('heading', { name: 'משימה חדשה' })).toBeVisible()

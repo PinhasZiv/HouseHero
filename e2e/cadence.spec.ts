@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb, type FakeTask } from './support/mockSupabase'
+import { openHome } from './support/nav'
 
 /** "Today" as the app itself sees it - the fake profile's own timezone. */
 function appToday(): string {
@@ -50,7 +51,7 @@ test('stats break down when tasks get done, and suggest a shorter interval for o
   const db = earlyBird()
   await seed(page, db)
   await page.goto('/')
-  await page.locator('.tab-bar').getByRole('button', { name: 'סטטיסטיקות' }).click()
+  await openHome(page, 'סטטיסטיקות')
 
   await expect(page.locator('.timing-early .timing-count')).toHaveText('6')
   await expect(page.locator('.timing-late .timing-count')).toHaveText('0')
@@ -71,14 +72,14 @@ test('"not now" hides a suggestion, and it stays hidden', async ({ page }) => {
   const db = earlyBird()
   await seed(page, db)
   await page.goto('/')
-  await page.locator('.tab-bar').getByRole('button', { name: 'סטטיסטיקות' }).click()
+  await openHome(page, 'סטטיסטיקות')
 
   await page.locator('.suggestion').getByRole('button', { name: 'לא עכשיו' }).click()
   await expect(page.locator('.suggestion')).toHaveCount(0)
   expect(db.tasks[0].interval_days).toBe(7)
 
   await page.reload()
-  await page.locator('.tab-bar').getByRole('button', { name: 'סטטיסטיקות' }).click()
+  await openHome(page, 'סטטיסטיקות')
   await expect(page.locator('.timing-early')).toBeVisible()
   await expect(page.locator('.suggestion')).toHaveCount(0)
 })
@@ -95,7 +96,7 @@ test('a task mostly skipped or missed gets a suggestion to repeat less often', a
   })
   await seed(page, db)
   await page.goto('/')
-  await page.locator('.tab-bar').getByRole('button', { name: 'סטטיסטיקות' }).click()
+  await openHome(page, 'סטטיסטיקות')
 
   const suggestion = page.locator('.suggestion', { hasText: 'לאפס את המקרר' })
   await expect(suggestion).toContainText('דולגו או התפספסו')

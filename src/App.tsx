@@ -14,9 +14,8 @@ import { PlantsScreen } from './components/plants/PlantsScreen'
 import { applyLanguageToDocument, useI18n } from './lib/i18n'
 import { useBackClose } from './lib/useDialog'
 import { readParam, stripParam } from './lib/urlParams'
-import { ChartIcon, DotsIcon, GiftIcon, HouseMark, LeafIcon, ListIcon, StarIcon, TodayIcon } from './components/Icons'
-
-type Tab = 'today' | 'tasks' | 'plants' | 'rewards' | 'stats' | 'more'
+import { DotsIcon, HomeIcon, HouseMark, LeafIcon, StarIcon, TodayIcon } from './components/Icons'
+import { HOME_SECTIONS, routeFromParam, visibleTabs, type HomeSection, type Tab } from './lib/navigation'
 
 // Stats is the heaviest screen and the one opened least, so it is not part
 // of the first download. It is fetched in the background right after start
@@ -35,23 +34,16 @@ const StatsScreen = lazy(() => loadStats().then((module) => ({ default: module.S
 // per render.
 const TAB_ICONS: Record<Tab, (props: { size?: number }) => JSX.Element> = {
   today: TodayIcon,
-  tasks: ListIcon,
   plants: LeafIcon,
-  rewards: GiftIcon,
-  stats: ChartIcon,
+  home: HomeIcon,
   more: DotsIcon,
 }
 
-// The plants tab shows only once plants are live (lib/plants/flag.ts). Ski
-// training moved out to its own app, SkiHero, so a link to the old workouts
-// tab lands on Today.
-const TAB_ORDER: Tab[] = ['today', 'tasks', 'plants', 'rewards', 'stats', 'more']
-
-/** A notification can open the app on a specific tab (a reward request lands
- *  on Rewards). */
-function tabFromUrl(): Tab {
-  const requested = readParam('tab')
-  return requested && (TAB_ORDER as string[]).includes(requested) ? (requested as Tab) : 'today'
+/** A notification can open the app on a specific place (a reward request
+ *  lands on Home's rewards section). Links from before Home existed still
+ *  work - see lib/navigation.ts. */
+function routeFromUrl() {
+  return routeFromParam(readParam('tab'))
 }
 
 export default function App() {
@@ -80,8 +72,13 @@ function Shell() {
   const { session, loading, error, stale, reload, spaces, currentSpace, setCurrentSpaceId, profile } = useApp()
   const { t } = useI18n()
   const plants = usePlants()
-  const [tab, setTab] = useState<Tab>(tabFromUrl)
-  const tabs = TAB_ORDER.filter((id) => id !== 'plants' || plants.enabled)
+  const [tab, setTab] = useState<Tab>(() => routeFromUrl().tab)
+  const [section, setSection] = useState<HomeSection>(() => routeFromUrl().section)
+  const tabs = visibleTabs(plants.enabled)
+  function openHome(next: HomeSection) {
+    setSection(next)
+    setTab('home')
+  }
   // Plants switched off while open, or opened by a link before they were on.
   const shown: Tab = tab === 'plants' && !plants.enabled ? 'today' : tab
   useEffect(() => stripParam('tab'), [])
@@ -123,7 +120,7 @@ function Shell() {
         <HouseMark size={56} className="pop-in" />
         <h1>{t.onboarding.title}</h1>
         <p className="lede">{t.onboarding.lede}</p>
-        <SpaceSetup onDone={() => setTab('tasks')} />
+        <SpaceSetup onDone={() => openHome('tasks')} />
       </div>
     )
   }
@@ -152,11 +149,11 @@ function Shell() {
           )}
           {/* Points to spend, always in sight - and a way to the rewards they
               buy. The Rewards tab shows them itself, so not there. */}
-          {profile && shown !== 'rewards' && (
+          {profile && !(shown === 'home' && section === 'rewards') && (
             <button
               type="button"
               className="points-chip"
-              onClick={() => setTab('rewards')}
+              onClick={() => openHome('rewards')}
               aria-label={t.today.pointsChipAria(profile.spendable_points)}
             >
               <StarIcon size={14} />
@@ -176,14 +173,35 @@ function Shell() {
       )}
 
       <main className="app-body">
-        {shown === 'today' && <TodayScreen onManageTasks={() => setTab('tasks')} />}
-        {shown === 'tasks' && <TasksScreen />}
+        {shown === 'today' && <TodayScreen onManageTasks={() => openHome('tasks')} />}
         {shown === 'plants' && <PlantsScreen />}
-        {shown === 'rewards' && <RewardsScreen />}
-        {shown === 'stats' && (
-          <Suspense fallback={<p className="muted screen">{t.common.loading}</p>}>
-            <StatsScreen />
-          </Suspense>
+        {shown === 'home' && (
+          <>
+            {/* Tasks, rewards and stats were three tabs of their own; here
+                they are one place with a switch at the top, so the bottom
+                bar keeps to the handful a thumb can reach. */}
+            <div className="segmented home-sections" role="tablist" aria-label={t.home.sectionsAria}>
+              {HOME_SECTIONS.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={section === id}
+                  className={section === id ? 'segment segment-active' : 'segment'}
+                  onClick={() => setSection(id)}
+                >
+                  {t.nav[id]}
+                </button>
+              ))}
+            </div>
+            {section === 'tasks' && <TasksScreen />}
+            {section === 'rewards' && <RewardsScreen />}
+            {section === 'stats' && (
+              <Suspense fallback={<p className="muted screen">{t.common.loading}</p>}>
+                <StatsScreen />
+              </Suspense>
+            )}
+          </>
         )}
         {shown === 'more' && <MoreScreen />}
       </main>

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb, type FakeTask } from './support/mockSupabase'
+import { openHome } from './support/nav'
 
 const OTHER_ID = '33333333-3333-4333-8333-333333333333'
 
@@ -120,7 +121,7 @@ test.describe('stats screen', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'סטטיסטיקות' }).click()
+    await openHome(page, 'סטטיסטיקות')
 
     // One physical completion, done by two people together - not two.
     await expect(page.locator('.stat-tile', { hasText: 'מאז ומתמיד' }).locator('.points-value')).toHaveText('1')
@@ -197,7 +198,7 @@ test.describe('stats screen', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'סטטיסטיקות' }).click()
+    await openHome(page, 'סטטיסטיקות')
 
     await expect(page.locator('.stat-tile', { hasText: 'מאז ומתמיד' }).locator('.points-value')).toHaveText('2')
   })
@@ -315,7 +316,7 @@ test.describe('stats screen', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'סטטיסטיקות' }).click()
+    await openHome(page, 'סטטיסטיקות')
 
     const leaderboard = page.locator('.leaderboard-row')
     await expect(leaderboard.filter({ hasText: 'אני' }).locator('.contribution-share')).toHaveText('50%')
@@ -355,7 +356,7 @@ test.describe('stats screen', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'סטטיסטיקות' }).click()
+    await openHome(page, 'סטטיסטיקות')
 
     await page.locator('.leaderboard-row', { hasText: 'אני' }).getByRole('button').click()
 
@@ -397,7 +398,7 @@ test.describe('stats screen', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'סטטיסטיקות' }).click()
+    await openHome(page, 'סטטיסטיקות')
 
     const card = page.locator('.card', { hasText: 'מגמה שבועית' })
     const columns = card.locator('.week-chart-col')
@@ -429,7 +430,7 @@ test.describe('stats screen', () => {
     )
     await seed(page, makeFakeDb({ tasks: [statsTask({ id: 'task-a', title: 'לנקות את המטבח' })], taskCompletions }))
     await page.goto('/')
-    await page.getByRole('button', { name: 'סטטיסטיקות' }).click()
+    await openHome(page, 'סטטיסטיקות')
 
     const bars = page.locator('.card', { hasText: 'מגמה שבועית' }).locator('.week-chart-bar')
     await expect(bars).toHaveCount(6)
@@ -450,7 +451,7 @@ test.describe('stats screen', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'סטטיסטיקות' }).click()
+    await openHome(page, 'סטטיסטיקות')
 
     // "מאז ומתמיד" (all time) is the default: both completions count.
     await expect(page.locator('.stat-tile', { hasText: 'מאז ומתמיד' }).locator('.points-value')).toHaveText('2')
@@ -477,7 +478,7 @@ test.describe('stats screen', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'סטטיסטיקות' }).click()
+    await openHome(page, 'סטטיסטיקות')
 
     await expect(page.locator('.stat-tile', { hasText: 'בזמן' }).locator('.points-value')).toHaveText('50%')
   })
@@ -506,7 +507,7 @@ test.describe('stats screen', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'סטטיסטיקות' }).click()
+    await openHome(page, 'סטטיסטיקות')
 
     await expect(page.locator('.stat-tile', { hasText: 'בזמן' }).locator('.points-value')).toHaveText('20%')
   })
@@ -539,7 +540,7 @@ test.describe('stats screen', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'סטטיסטיקות' }).click()
+    await openHome(page, 'סטטיסטיקות')
 
     const card = page.locator('.card', { hasText: 'המשימה הכי מוזנחת' })
     await expect(card).toContainText('לנקות את הגינה')
@@ -567,7 +568,7 @@ test.describe('stats screen', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'סטטיסטיקות' }).click()
+    await openHome(page, 'סטטיסטיקות')
 
     await expect(page.locator('.card', { hasText: 'המשימה הכי מוזנחת' })).toHaveCount(0)
   })
@@ -601,7 +602,7 @@ test.describe('stats screen', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'סטטיסטיקות' }).click()
+    await openHome(page, 'סטטיסטיקות')
 
     const card = page.locator('.card', { hasText: 'פספוסי מחזור' })
     await expect(card).toContainText('להוציא זבל')
@@ -628,7 +629,7 @@ test.describe('stats screen', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'סטטיסטיקות' }).click()
+    await openHome(page, 'סטטיסטיקות')
 
     const card = page.locator('.card', { hasText: 'פספוסי מחזור' })
     await expect(card.locator('.missed-cycles-row', { hasText: 'להחליף מגבות' })).toContainText('3 מחזורים')
@@ -647,7 +648,7 @@ test.describe('stats screen', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'סטטיסטיקות' }).click()
+    await openHome(page, 'סטטיסטיקות')
 
     await expect(page.locator('.card', { hasText: 'פספוסי מחזור' })).toHaveCount(0)
   })
@@ -666,7 +667,7 @@ test.describe('stats screen', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'סטטיסטיקות' }).click()
+    await openHome(page, 'סטטיסטיקות')
 
     const card = page.locator('.card', { hasText: 'היום העמוס בשבוע' })
     await expect(card).toContainText(weekdayOf(busyDate1))
@@ -684,7 +685,7 @@ test.describe('stats screen', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'סטטיסטיקות' }).click()
+    await openHome(page, 'סטטיסטיקות')
 
     const card = page.locator('.card', { hasText: 'לא היה פעיל לאחרונה' })
     await expect(card).toBeVisible()
@@ -708,7 +709,7 @@ test.describe('stats screen', () => {
     })
     await seed(page, tidyDb)
     await page.goto('/')
-    await page.getByRole('button', { name: 'סטטיסטיקות' }).click()
+    await openHome(page, 'סטטיסטיקות')
 
     await expect(page.getByText('פעילות', { exact: true })).toBeVisible()
     await expect(page.getByText('מגמות', { exact: true })).toBeVisible()
@@ -737,7 +738,7 @@ test.describe('stats screen', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'סטטיסטיקות' }).click()
+    await openHome(page, 'סטטיסטיקות')
 
     await expect(page.getByText('דורש תשומת לב', { exact: true })).toBeVisible()
     const neglectedCard = page.locator('.card', { hasText: 'המשימה הכי מוזנחת' })

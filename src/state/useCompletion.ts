@@ -27,7 +27,15 @@ export function useCompletion() {
    * someone else, or several people at once - see CompletionChoice and
    * complete_task() for what each does server-side.
    */
-  async function complete(task: Task, choice: CompletionChoice = {}): Promise<boolean> {
+  async function complete(
+    task: Task,
+    choice: CompletionChoice = {},
+    options?: {
+      /** Offered on the toast after a one-tap completion: credit someone
+       *  else, or more people, instead. */
+      onWhoElse?: () => void
+    },
+  ): Promise<boolean> {
     if (!selfId) return false
     // A backdated completion was chosen against this device's own clock, so
     // the calendar-day it lands on is read in this device's own timezone too
@@ -76,14 +84,16 @@ export function useCompletion() {
         const who = person ? firstName(person.display_name, person.email, language) : t.task.someoneElse
         toast.show(t.task.completedForToast(task.title, who, task.points))
       } else {
+        const undoAction = {
+          label: t.common.undo,
+          // The toast's Undo calls the same undo action the persistent button
+          // calls, just without its own confirmation - the toast itself is
+          // confirmation enough that the action registered.
+          run: () => undo(task, { silent: true }),
+        }
+        const onWhoElse = options?.onWhoElse
         toast.show(t.task.completed(task.title, task.points), {
-          action: {
-            label: t.common.undo,
-            // The toast's Undo calls the same undo action the persistent button
-            // calls, just without its own confirmation - the toast itself is
-            // confirmation enough that the action registered.
-            run: () => undo(task, { silent: true }),
-          },
+          actions: onWhoElse ? [undoAction, { label: t.task.whoElse, run: onWhoElse }] : [undoAction],
         })
       }
       // Crediting anyone besides whoever tapped Done changes points and

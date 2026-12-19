@@ -17,7 +17,12 @@ export const en: Strings = {
     rewards: 'Rewards',
     stats: 'Stats',
     plants: 'Plants',
+    home: 'Home',
     more: 'More',
+  },
+
+  home: {
+    sectionsAria: 'Switch section',
   },
 
   common: {
@@ -58,6 +63,17 @@ export const en: Strings = {
   },
 
   today: {
+    greeting: {
+      morning: 'Good morning',
+      noon: 'Good afternoon',
+      evening: 'Good evening',
+      night: 'Good night',
+    },
+    greetingNamed: (greeting: string, name: string) => `${greeting}, ${name}`,
+    mostUrgent: (title: string) => `Most urgent: ${title}`,
+    dayClosedTitle: 'You closed the day',
+    dayClosedBody: 'Everything that was on today is taken care of.',
+    dayClosedDismiss: 'Close',
     titleActive: 'Today',
     titleDone: 'All done',
     needsAction: (n: number) => `${tasksWord(n, 'en')} ${n === 1 ? 'needs' : 'need'} action`,
@@ -122,6 +138,7 @@ export const en: Strings = {
     duplicateAria: (name: string) => `Duplicate ${name}`,
     skipAria: (name: string) => `Skip ${name} this time`,
     undoSkipAria: (name: string) => `Undo skipping ${name}`,
+    whoElse: 'Who else?',
     skippedLabel: 'Skipped this time',
     skipped: (name: string) => `Skipped ${name} this time.`,
     skipUndone: (name: string) => `Undid skipping ${name}.`,

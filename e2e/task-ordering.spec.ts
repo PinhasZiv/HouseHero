@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb } from './support/mockSupabase'
+import { openHome } from './support/nav'
 
 // Sort order (due date, then reminder time) and the collapsed "completed"
 // section apply the same way on both the Today and Tasks screens - these
@@ -201,7 +202,7 @@ test.describe('task ordering', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'משימות' }).click()
+    await openHome(page, 'משימות')
 
     // Open tasks show up front, soonest due date first - the completed pair
     // is nowhere in this list even though one of them has an earlier due date

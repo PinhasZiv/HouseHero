@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb } from './support/mockSupabase'
+import { openHome } from './support/nav'
 
 async function seed(page: import('@playwright/test').Page, db: FakeDb) {
   await seedSession(page)
@@ -43,7 +44,7 @@ test.describe('rewards', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'תגמולים' }).click()
+    await openHome(page, 'תגמולים')
 
     const tiles = page.locator('.points-value')
     await expect(tiles.nth(0)).toHaveText('120')
@@ -81,7 +82,7 @@ test.describe('rewards', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'תגמולים' }).click()
+    await openHome(page, 'תגמולים')
 
     await page.locator('.task-card', { hasText: 'קפה בבית קפה' }).getByRole('button', { name: 'מימוש' }).click()
 
@@ -123,7 +124,7 @@ test.describe('rewards', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'תגמולים' }).click()
+    await openHome(page, 'תגמולים')
 
     // A pending request of your own offers only Cancel - approve/reject are
     // for the other person, never for whoever asked for it.
@@ -158,7 +159,7 @@ test.describe('rewards', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'תגמולים' }).click()
+    await openHome(page, 'תגמולים')
     await page.getByRole('button', { name: 'עריכת קפה בבית קפה' }).click()
 
     await page.getByRole('button', { name: 'מחיקת התגמול' }).click()
@@ -190,7 +191,7 @@ test.describe('rewards', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'תגמולים' }).click()
+    await openHome(page, 'תגמולים')
 
     await expect(page.locator('.reserved-note')).toHaveText('60 נקודות שמורות לבקשות שממתינות לאישור.')
     // 100 spendable, 60 already held: the 50-point movie is 10 short.
@@ -208,7 +209,7 @@ test.describe('rewards', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'תגמולים' }).click()
+    await openHome(page, 'תגמולים')
 
     await page.getByRole('button', { name: 'אישור המימוש של בוקר בלי השכמה' }).click()
 

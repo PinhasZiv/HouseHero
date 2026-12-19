@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb, type FakeTask } from './support/mockSupabase'
+import { openHome } from './support/nav'
 
 // A personal reminder-time override, set from the task's own detail sheet:
 // it must never touch the task row, only ever the signed-in person's own
@@ -59,7 +60,7 @@ test.describe('a personal reminder-time override', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'משימות' }).click()
+    await openHome(page, 'משימות')
     await page.locator('.task-card', { hasText: 'להוציא זבל' }).locator('.task-main').click()
 
     const history = page.locator('.sheet:not(:has(form))', { hasText: 'להוציא זבל' })
@@ -106,7 +107,7 @@ test.describe('a personal reminder-time override', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'משימות' }).click()
+    await openHome(page, 'משימות')
     await page.locator('.task-card', { hasText: 'להשקות את הגינה' }).locator('.task-main').click()
 
     const history = page.locator('.sheet:not(:has(form))', { hasText: 'להשקות את הגינה' })
@@ -145,7 +146,7 @@ test.describe('a personal reminder-time override', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'משימות' }).click()
+    await openHome(page, 'משימות')
     await page.locator('.task-card', { hasText: 'לבדוק את התנור' }).locator('.task-main').click()
 
     const history = page.locator('.sheet:not(:has(form))', { hasText: 'לבדוק את התנור' })
@@ -163,7 +164,7 @@ test.describe('a personal reminder-time override', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'משימות' }).click()
+    await openHome(page, 'משימות')
     await page.locator('.task-card', { hasText: 'לשטוף כלים' }).locator('.task-main').click()
 
     const history = page.locator('.sheet:not(:has(form))', { hasText: 'לשטוף כלים' })

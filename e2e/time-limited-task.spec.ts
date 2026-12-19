@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb, type FakeTask } from './support/mockSupabase'
+import { openHome } from './support/nav'
 
 // A time-limited task: relevant only inside a start/end window, reminding on
 // its own cadence within it, and settling into scheduled/active/expired
@@ -65,7 +66,7 @@ test.describe('creating a time-limited task', () => {
     const db = makeFakeDb({})
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'משימות' }).click()
+    await openHome(page, 'משימות')
     await page.getByRole('button', { name: 'הוספת המשימה הראשונה' }).click()
 
     await page.locator('#task-title').fill('לקנות חלב בדרך הביתה')
@@ -93,7 +94,7 @@ test.describe('creating a time-limited task', () => {
     const db = makeFakeDb({})
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'משימות' }).click()
+    await openHome(page, 'משימות')
     await page.getByRole('button', { name: 'הוספת המשימה הראשונה' }).click()
 
     await page.locator('#task-title').fill('לאסוף חבילה מהדואר')
@@ -151,7 +152,7 @@ test.describe('a time-limited task before its window opens', () => {
     await expect(page.locator('.task-card', { hasText: 'משימה שמתחילה היום' })).toBeVisible()
     await expect(page.locator('.task-card', { hasText: 'לאסוף חבילה' })).toHaveCount(0)
 
-    await page.getByRole('button', { name: 'משימות' }).click()
+    await openHome(page, 'משימות')
     await expect(page.locator('.task-card', { hasText: 'משימה שמתחילה היום' })).toBeVisible()
     await expect(page.locator('.task-card', { hasText: 'לאסוף חבילה' })).toBeVisible()
   })
@@ -195,8 +196,6 @@ test.describe('a time-limited task inside its window', () => {
     await page.goto('/')
 
     await page.locator('.task-card', { hasText: 'לקנות חלב' }).locator('.task-checkbox').click()
-    await expect(page.getByRole('heading', { name: 'מי ביצע את זה?' })).toBeVisible()
-    await page.getByRole('button', { name: 'אישור' }).click()
 
     // Completing is async (a real round trip through the mock) - wait for
     // its visible effect before asserting on the server-side state.
@@ -220,7 +219,7 @@ test.describe('cancelling a time-limited task', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'משימות' }).click()
+    await openHome(page, 'משימות')
 
     await page.locator('.task-card', { hasText: 'לקנות חלב' }).getByRole('button', { name: 'ביטול לקנות חלב' }).click()
 
@@ -249,7 +248,7 @@ test.describe('a time-limited task whose window has already closed', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'משימות' }).click()
+    await openHome(page, 'משימות')
     await page.locator('.completed-group summary').click()
 
     const card = page.locator('.completed-group .task-card', { hasText: 'משימה שפג תוקפה' })
@@ -273,7 +272,7 @@ test.describe('a time-limited task whose window has already closed', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'משימות' }).click()
+    await openHome(page, 'משימות')
     await page.locator('.completed-group summary').click()
 
     await page

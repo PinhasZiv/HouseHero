@@ -10,11 +10,19 @@ interface ToastMessage {
   id: number
   text: string
   tone: 'info' | 'error' | 'success'
+  actions: ToastAction[]
+}
+
+interface ShowOptions {
+  /** One action (Undo), kept for the callers that only ever offer one. */
   action?: ToastAction
+  /** Several, in reading order - "Undo · Who else?" after a completion. */
+  actions?: ToastAction[]
+  tone?: ToastMessage['tone']
 }
 
 interface ToastContextValue {
-  show: (text: string, options?: { action?: ToastAction; tone?: ToastMessage['tone'] }) => void
+  show: (text: string, options?: ShowOptions) => void
   showError: (cause: unknown) => void
 }
 
@@ -29,7 +37,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback<ToastContextValue['show']>((text, options) => {
     window.clearTimeout(timer.current)
     const id = Date.now()
-    setToast({ id, text, tone: options?.tone ?? 'info', action: options?.action })
+    const actions = options?.actions ?? (options?.action ? [options.action] : [])
+    setToast({ id, text, tone: options?.tone ?? 'info', actions })
     // A toast that disappears while you reach for it is worse than not
     // offering an undo at all, so the window is generous.
     timer.current = window.setTimeout(() => setToast((current) => (current?.id === id ? null : current)), VISIBLE_MS)
@@ -50,18 +59,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {toast && (
         <div key={toast.id} className={`toast toast-${toast.tone} toast-enter`} role="status" aria-live="polite">
           <span>{toast.text}</span>
-          {toast.action && (
+          {toast.actions.map((action, index) => (
             <button
+              key={action.label}
               type="button"
-              className="toast-action"
+              className={index === 0 ? 'toast-action' : 'toast-action toast-action-next'}
               onClick={() => {
                 setToast(null)
-                void toast.action?.run()
+                void action.run()
               }}
             >
-              {toast.action.label}
+              {action.label}
             </button>
-          )}
+          ))}
         </div>
       )}
     </ToastContext.Provider>

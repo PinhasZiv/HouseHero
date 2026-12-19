@@ -76,3 +76,31 @@ test('snoozing until the morning puts the reminder off to the next 08:00', async
   expect(local).toBe('08:00')
   expect(new Date(until!).getTime()).toBeGreaterThan(Date.now())
 })
+
+test('the "New task" home-screen shortcut opens the new-task form', async ({ page }) => {
+  await seedSession(page)
+  await page.addInitScript(() => window.localStorage.setItem('househero.language', 'he'))
+  await installSupabaseMock(page, makeFakeDb({ tasks: [task('t-1', 'לשטוף כלים')] }))
+  await page.goto('/?add=1')
+  await expect(page.getByRole('dialog', { name: 'משימה חדשה' })).toBeVisible()
+  // The link is used up: closing the form does not reopen it.
+  await expect(page).not.toHaveURL(/add=1/)
+})
+
+test('the app icon badge counts what waits on this person', async ({ page }) => {
+  await page.addInitScript(() => {
+    const calls: unknown[] = []
+    ;(window as unknown as { __badge: unknown[] }).__badge = calls
+    Object.assign(navigator, {
+      setAppBadge: (n: number) => (calls.push(n), Promise.resolve()),
+      clearAppBadge: () => (calls.push(0), Promise.resolve()),
+    })
+  })
+  await seedSession(page)
+  await page.addInitScript(() => window.localStorage.setItem('househero.language', 'he'))
+  await installSupabaseMock(page, makeFakeDb({ tasks: [task('t-1', 'לשטוף כלים')] }))
+  await page.goto('/')
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __badge: unknown[] }).__badge.at(-1))).toBe(1)
+  await page.locator('.task-checkbox').first().click()
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __badge: unknown[] }).__badge.at(-1))).toBe(0)
+})

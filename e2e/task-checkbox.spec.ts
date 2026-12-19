@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb } from './support/mockSupabase'
+import { openHome } from './support/nav'
+import { hold } from './support/hold'
 
 // The done/not-done toggle lives on a single leading checkbox now (complete
 // and undo share it) rather than a pair of wide trailing buttons - these
@@ -61,14 +63,14 @@ function baseTask(overrides: Partial<{
 }
 
 test.describe('the task checkbox', () => {
-  test('an open task shows an unchecked checkbox that opens the completion picker', async ({ page }) => {
+  test('an open task shows an unchecked checkbox, and holding it opens the completion picker', async ({ page }) => {
     const db = makeFakeDb({ tasks: [baseTask({ id: 'task-1', title: 'לנקות חלונות', due_date: isoDaysFromToday(0) })] })
     await seed(page, db)
     await page.goto('/')
 
     const checkbox = page.locator('.task-checkbox')
     await expect(checkbox).not.toHaveClass(/task-checkbox-checked/)
-    await checkbox.click()
+    await hold(checkbox)
     await expect(page.getByRole('heading', { name: 'מי ביצע את זה?' })).toBeVisible()
   })
 
@@ -128,7 +130,7 @@ test.describe('the task checkbox', () => {
     })
     await seed(page, db)
     await page.goto('/')
-    await page.getByRole('button', { name: 'משימות' }).click()
+    await openHome(page, 'משימות')
     await page.locator('.completed-group summary').click()
 
     const checkbox = page.locator('.task-checkbox')
