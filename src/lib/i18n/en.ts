@@ -232,6 +232,7 @@ export const en: Strings = {
       tonight: 'Tonight at 20:00',
       morning: 'Morning at 08:00',
     },
+    sameTimeTomorrow: (time: string) => `Tomorrow, same time (${time})`,
     custom: 'Custom time',
     setCustom: 'Set',
     invalidCustom: 'Pick a time in the future.',

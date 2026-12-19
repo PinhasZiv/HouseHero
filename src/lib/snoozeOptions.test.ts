@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { toDatetimeLocalValue } from './format'
-import { SNOOZE_PRESETS, fixedTimeSnoozes, isValidSnoozeInstant, snoozeUntilInMinutes } from './snoozeOptions'
+import { SNOOZE_PRESETS, fixedTimeSnoozes, isValidSnoozeInstant, sameTimeTomorrow, snoozeUntilInMinutes } from './snoozeOptions'
 
 describe('snoozeUntilInMinutes', () => {
   it('adds the given number of minutes to now', () => {
@@ -70,5 +70,22 @@ describe('fixedTimeSnoozes', () => {
   it('crosses a month boundary', () => {
     const options = fixedTimeSnoozes(new Date(2026, 0, 31, 21, 0))
     expect(new Date(options[0].until)).toEqual(new Date(2026, 1, 1, 8, 0))
+  })
+})
+
+describe('sameTimeTomorrow', () => {
+  it('is the same wall-clock time on the next day, seconds dropped', () => {
+    const option = sameTimeTomorrow(new Date(2026, 0, 10, 14, 37, 42))
+    expect(option).toMatchObject({ hour: 14, minute: 37 })
+    expect(new Date(option.until).getTime()).toBe(new Date(2026, 0, 11, 14, 37).getTime())
+  })
+
+  it('rolls over the end of a month and a year', () => {
+    expect(new Date(sameTimeTomorrow(new Date(2026, 11, 31, 23, 50)).until).getTime()).toBe(new Date(2027, 0, 1, 23, 50).getTime())
+  })
+
+  it('is always in the future', () => {
+    const now = new Date(2026, 5, 1, 9, 0, 59)
+    expect(isValidSnoozeInstant(sameTimeTomorrow(now).until, now)).toBe(true)
   })
 })
