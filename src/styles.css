@@ -1909,7 +1909,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .week-item:first-child { border-top: 0; }
 .week-item-movable { cursor: grab; }
 .week-item-name { min-width: 0; }
-.week-move { margin: 0; min-height: 44px; padding: 0 6px; }
+.week-move { margin: 0; min-height: 44px; min-width: 44px; padding: 0 8px; }
 .week-repeat { font-size: 0.86rem; }
 .week-move-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 8px 0; }
 @media (min-width: 900px) {
