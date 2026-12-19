@@ -12,3 +12,8 @@ verify_jwt = true
 # The evening plant reminder, called by pg_cron like send-reminders.
 [functions.send-plant-reminders]
 verify_jwt = false
+
+# The "Done" button on a reminder, called by the service worker, which has no
+# session. The signed one-time token in the request is the authentication.
+[functions.complete-from-push]
+verify_jwt = false

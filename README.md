@@ -165,8 +165,10 @@ supabase/
     _shared/config.ts       קריאת מפתחות השרת ממסד הנתונים
     _shared/messages.ts     נוסח ההתראה בשתי השפות
     _shared/snoozeResend.ts   מי מבין ההשהיות שעברו את הזמן שלהן צריך התראה חדשה
+    _shared/pushAction.ts     הטוקן החד-פעמי החתום של כפתור "בוצע" בהתראה
     send-reminders/      הבדיקה התקופתית, וגם בדיקת ההשהיות שפגו
     send-test/           כפתור "שליחת התראת בדיקה"
+    complete-from-push/  כפתור "בוצע" בהתראה על משימה אחת (בלי JWT, הטוקן החתום הוא האימות)
 e2e/                    Playwright, מול Supabase מדומה - ראו "פיתוח" למעלה
 ```
 
