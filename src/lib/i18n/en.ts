@@ -25,16 +25,6 @@ export const en: Strings = {
     sectionsAria: 'Switch section',
   },
 
-  rooms: {
-    kitchen: 'Kitchen',
-    bathroom: 'Bathroom',
-    living: 'Living room',
-    bedroom: 'Bedroom',
-    laundry: 'Laundry',
-    outside: 'Outside',
-    general: 'General',
-  },
-
   common: {
     cancel: 'Cancel',
     save: 'Save',
@@ -234,7 +224,10 @@ export const en: Strings = {
   },
 
   taskForm: {
-    room: 'Where',
+    cadence: 'How often',
+    cadenceOption: { once: 'Once', daily: 'Every day', weekly: 'Every week', biweekly: 'Every 2 weeks', monthly: 'Every month', custom: 'Custom' },
+    templates: 'Ideas',
+    templatesAria: 'Common household chores',
     duration: 'About how long',
     durationOption: (minutes: number) => (minutes >= 60 ? `${minutes / 60} h` : `${minutes} min`),
     durationLabel: (minutes: number) => (minutes >= 60 && minutes % 60 === 0 ? `~${minutes / 60} h` : `~${minutes} min`),
@@ -305,7 +298,6 @@ export const en: Strings = {
   tasks: {
     searchPlaceholder: 'Search tasks',
     searchAria: 'Search tasks',
-    roomFilterAria: 'Filter by room',
     noMatches: 'No tasks match.',
     empty: 'No tasks in this space yet.',
     emptyBody: 'Add a task, give it points and a reminder time.',

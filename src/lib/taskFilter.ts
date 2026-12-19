@@ -1,26 +1,18 @@
-// Search and room filter for the task list.
-
-import type { Room } from './rooms'
+// Search for the task list.
 
 export interface TaskFilter {
   query: string
-  room: Room | null
 }
 
-export const NO_FILTER: TaskFilter = { query: '', room: null }
+export const NO_FILTER: TaskFilter = { query: '' }
 
-/** Whether any filter is narrowing the list at all. */
+/** Whether the search is narrowing the list at all. */
 export function isFiltering(filter: TaskFilter): boolean {
-  return filter.query.trim() !== '' || filter.room !== null
+  return filter.query.trim() !== ''
 }
 
-/** Matches the name or the description, ignoring case and Hebrew vowel marks;
- *  a room filter keeps only tasks in that room. */
-export function matchesFilter(
-  task: { title: string; description: string | null; room?: Room | null },
-  filter: TaskFilter,
-): boolean {
-  if (filter.room && task.room !== filter.room) return false
+/** Matches the name or the description, ignoring case and Hebrew vowel marks. */
+export function matchesFilter(task: { title: string; description: string | null }, filter: TaskFilter): boolean {
   const query = normalize(filter.query)
   if (!query) return true
   return normalize(task.title).includes(query) || normalize(task.description ?? '').includes(query)

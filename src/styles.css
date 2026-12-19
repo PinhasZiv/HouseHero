@@ -1813,24 +1813,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .card-actions-list { display: flex; flex-direction: column; gap: 6px; }
 .card-actions-row { gap: 12px; justify-content: flex-start; }
 
-/* Where a task happens: its room's name, after a dot in the room's colour. */
-.task-room { display: inline-flex; align-items: center; gap: 5px; }
-.task-room::before {
-  content: '';
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--room-general);
-}
-.room-kitchen.task-room::before { background: var(--room-kitchen); }
-.room-bathroom.task-room::before { background: var(--room-bathroom); }
-.room-living.task-room::before { background: var(--room-living); }
-.room-bedroom.task-room::before { background: var(--room-bedroom); }
-.room-laundry.task-room::before { background: var(--room-laundry); }
-.room-outside.task-room::before { background: var(--room-outside); }
-.room-picker .segment { flex: 1 1 22%; }
-
-/* Search and room chips above a long task list. */
+/* Search above a long task list. */
 .task-filter { display: grid; gap: 8px; margin-bottom: 12px; }
 .task-search {
   width: 100%;
@@ -1855,3 +1838,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 }
 .filter-chip-active { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
 .task-filter-empty { margin: 8px 0 16px; }
+
+/* Stage 2b: ideas for a new task. */
+.template-row { display: grid; gap: 6px; }
+.template-label { font-size: 0.85rem; color: var(--text-muted); }

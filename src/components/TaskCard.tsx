@@ -315,7 +315,6 @@ export function TaskCard({
         <p className="task-meta">
           {leadingCountdown && <span className="task-countdown">{leadingCountdown}</span>}
           {spaceName && <span className="chip">{spaceName}</span>}
-          {task.room && <span className={`task-room room-${task.room}`}>{t.rooms[task.room]}</span>}
           {task.duration_minutes != null && (
             <span className="task-duration">{t.taskForm.durationLabel(task.duration_minutes)}</span>
           )}

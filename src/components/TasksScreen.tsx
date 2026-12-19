@@ -9,7 +9,6 @@ import { useQuickCompletion } from '../state/useQuickCompletion'
 import { useSkip } from '../state/useSkip'
 import { draftToNewTask, useAddTask } from '../state/useAddTask'
 import { isFiltering, matchesFilter, NO_FILTER, SEARCH_FROM_TASKS, type TaskFilter } from '../lib/taskFilter'
-import { ROOMS } from '../lib/rooms'
 import { TaskCard, completedByLabel } from './TaskCard'
 import { TaskForm, type TaskDraft } from './TaskForm'
 import { TaskHistory } from './TaskHistory'
@@ -270,8 +269,6 @@ export function TasksScreen() {
   )
   const olderDone = completedVisible.filter((task) => !recentDone.includes(task))
 
-  // Only rooms some task here is actually in are worth a filter chip.
-  const roomsInUse = ROOMS.filter((id) => spaceTasks.some((task) => task.room === id))
   const nothingMatches = isFiltering(filter) && visibleCount === 0 && completedVisible.length === 0
 
   return (
@@ -302,21 +299,6 @@ export function TasksScreen() {
                 placeholder={t.tasks.searchPlaceholder}
                 aria-label={t.tasks.searchAria}
               />
-              {roomsInUse.length > 1 && (
-                <div className="chip-row" role="group" aria-label={t.tasks.roomFilterAria}>
-                  {roomsInUse.map((id) => (
-                    <button
-                      key={id}
-                      type="button"
-                      aria-pressed={filter.room === id}
-                      className={filter.room === id ? `filter-chip filter-chip-active task-room room-${id}` : `filter-chip task-room room-${id}`}
-                      onClick={() => setFilter({ ...filter, room: filter.room === id ? null : id })}
-                    >
-                      {t.rooms[id]}
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
           )}
           <div className="segmented owner-filter" role="tablist">

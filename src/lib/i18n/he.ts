@@ -27,16 +27,6 @@ export const he = {
     sectionsAria: 'החלפת אזור בבית',
   },
 
-  rooms: {
-    kitchen: 'מטבח',
-    bathroom: 'אמבטיה',
-    living: 'סלון',
-    bedroom: 'חדר שינה',
-    laundry: 'כביסה',
-    outside: 'בחוץ',
-    general: 'כללי',
-  },
-
   common: {
     cancel: 'ביטול',
     save: 'שמירה',
@@ -239,7 +229,10 @@ export const he = {
   },
 
   taskForm: {
-    room: 'איפה',
+    cadence: 'כל כמה זמן',
+    cadenceOption: { once: 'פעם אחת', daily: 'כל יום', weekly: 'כל שבוע', biweekly: 'כל שבועיים', monthly: 'כל חודש', custom: 'מותאם' },
+    templates: 'רעיונות',
+    templatesAria: 'משימות בית נפוצות',
     duration: 'כמה זמן בערך',
     durationOption: (minutes: number) => (minutes >= 60 ? `${minutes / 60} ש'` : `${minutes} דק'`),
     durationLabel: (minutes: number) => (minutes >= 60 && minutes % 60 === 0 ? `כ-${minutes / 60} ש'` : `כ-${minutes} דק'`),
@@ -310,7 +303,6 @@ export const he = {
   tasks: {
     searchPlaceholder: 'חיפוש משימה',
     searchAria: 'חיפוש במשימות',
-    roomFilterAria: 'סינון לפי חדר',
     noMatches: 'אין משימות שמתאימות לחיפוש.',
     empty: 'אין עדיין משימות במרחב הזה.',
     emptyBody: 'מוסיפים משימה, קובעים לה ניקוד ושעת תזכורת.',
