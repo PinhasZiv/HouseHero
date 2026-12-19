@@ -7,7 +7,7 @@ import { useDialog } from '../lib/useDialog'
 import type { EndCondition, RecurrenceMode, TaskType } from '../lib/taskDue'
 import type { Member, ReminderPolicy, ReminderPolicyMode, Task } from '../lib/types'
 import { ConfirmSheet } from './ConfirmSheet'
-import { DURATION_PRESETS, ROOMS, guessRoom, pointsForDuration, type Room } from '../lib/rooms'
+import { DURATION_PRESETS, pointsForDuration } from '../lib/duration'
 import { applyCadence, cadenceOf, CADENCE_CHOICES, hasAdvancedValues, type CadenceChoice } from '../lib/taskFormModel'
 import { TASK_TEMPLATES, templateTitle, type TaskTemplate } from '../lib/taskTemplates'
 
@@ -30,8 +30,7 @@ export interface TaskDraft {
   startsAt: string | null
   expiresAt: string | null
   reminderPolicy: ReminderPolicy | null
-  /** Where it happens and about how long it takes - both optional. */
-  room: Room | null
+  /** About how long it takes - optional. */
   durationMinutes: number | null
 }
 
@@ -93,7 +92,7 @@ export function TaskForm({
   const [intervalDays, setIntervalDays] = useState(source?.interval_days ?? 7)
   const [weeklyDays, setWeeklyDays] = useState<number[]>(source?.weekly_days ?? [])
   const [endCondition, setEndCondition] = useState<EndCondition>(source?.end_condition ?? 'never')
-  // The first screen is name, room and how often - enough to save. The rest
+  // The first screen is a name and how often - enough to save. The rest
   // waits under "more options", open from the start only when the task
   // being edited already uses something there.
   const [moreOpen, setMoreOpen] = useState(source ? hasAdvancedValues(source) : false)
@@ -107,11 +106,8 @@ export function TaskForm({
   const [endAfterCount, setEndAfterCount] = useState(source?.end_after_count ?? 10)
   const [endDate, setEndDate] = useState(source?.end_date ?? addDays(today, 30))
   const [points, setPoints] = useState(source?.points ?? 10)
-  // A typed name suggests a room until the person picks one themselves; the
-  // first duration picked suggests points until the person types their own.
-  // An existing task keeps whatever it already has.
-  const [room, setRoom] = useState<Room | null>(source?.room ?? null)
-  const [roomChosen, setRoomChosen] = useState(Boolean(source))
+  // The first duration picked suggests points until the person types their
+  // own. An existing task keeps whatever it already has.
   const [durationMinutes, setDurationMinutes] = useState<number | null>(source?.duration_minutes ?? null)
   const [pointsChosen, setPointsChosen] = useState(Boolean(source))
   const [reminderHour, setReminderHour] = useState(source?.reminder_hour ?? 9)
@@ -169,8 +165,6 @@ export function TaskForm({
 
   function applyTemplate(template: TaskTemplate) {
     setTitle(templateTitle(template, language))
-    setRoom(template.room)
-    setRoomChosen(true)
     setTaskType('recurring')
     setRecurrenceMode('interval')
     setIntervalDays(template.intervalDays)
@@ -265,7 +259,6 @@ export function TaskForm({
         startsAt: taskType === 'time_limited' ? new Date(startsAt).toISOString() : null,
         expiresAt: taskType === 'time_limited' ? new Date(expiresAt).toISOString() : null,
         reminderPolicy,
-        room,
         durationMinutes,
       })
     } catch (cause) {
@@ -288,7 +281,6 @@ export function TaskForm({
               value={title}
               onChange={(event) => {
                 setTitle(event.target.value)
-                if (!roomChosen) setRoom(guessRoom(event.target.value))
               }}
               placeholder={t.taskForm.namePlaceholder}
               maxLength={80}
@@ -304,7 +296,7 @@ export function TaskForm({
                   <button
                     key={template.id}
                     type="button"
-                    className={`filter-chip task-room room-${template.room}`}
+                    className="filter-chip"
                     onClick={() => applyTemplate(template)}
                   >
                     {templateTitle(template, language)}
@@ -314,25 +306,6 @@ export function TaskForm({
             </div>
           )}
 
-          <fieldset className="field">
-            <legend>{t.taskForm.room}</legend>
-            <div className="segmented segmented-wrap room-picker">
-              {ROOMS.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={room === id}
-                  className={room === id ? `segment segment-active room-${id}` : `segment room-${id}`}
-                  onClick={() => {
-                    setRoomChosen(true)
-                    setRoom(room === id ? null : id)
-                  }}
-                >
-                  {t.rooms[id]}
-                </button>
-              ))}
-            </div>
-          </fieldset>
 
           <fieldset className="field">
             <legend>{t.taskForm.cadence}</legend>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { TASK_TEMPLATES, templateTitle } from './taskTemplates'
-import { guessRoom, isRoom, pointsForDuration } from './rooms'
+import { pointsForDuration } from './duration'
 
 describe('TASK_TEMPLATES', () => {
   it('offers twelve chores with unique ids and names in both languages', () => {
@@ -16,21 +16,11 @@ describe('TASK_TEMPLATES', () => {
 
   it('keeps every value inside what the database accepts', () => {
     for (const template of TASK_TEMPLATES) {
-      expect(isRoom(template.room)).toBe(true)
       expect(template.intervalDays).toBeGreaterThanOrEqual(1)
       expect(template.intervalDays).toBeLessThanOrEqual(365)
       expect(template.durationMinutes).toBeGreaterThanOrEqual(1)
       expect(template.durationMinutes).toBeLessThanOrEqual(480)
       expect(pointsForDuration(template.durationMinutes)).toBeGreaterThan(0)
-    }
-  })
-
-  it('agrees with the name guess wherever the name points to a room', () => {
-    for (const template of TASK_TEMPLATES) {
-      for (const title of [template.he, template.en]) {
-        const guess = guessRoom(title)
-        if (guess) expect(guess, title).toBe(template.room)
-      }
     }
   })
 

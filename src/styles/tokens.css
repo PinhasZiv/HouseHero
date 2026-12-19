@@ -50,14 +50,6 @@
   --toast-text: #f4f2fb;
   --toast-error-bg: #5c2418;
   --toast-action: #c9c1fb;
-  /* A dot of colour per room, beside the room's name on a task card. */
-  --room-kitchen: #e0794c;
-  --room-bathroom: #3f8fc9;
-  --room-living: #9a6ad6;
-  --room-bedroom: #c95b8d;
-  --room-laundry: #2f9e93;
-  --room-outside: #5e9c4c;
-  --room-general: #8c8aa3;
   color-scheme: light;
 }
 
@@ -88,13 +80,6 @@
     --success: #8fd19c;
     --success-mark: #8fd19c;
     --success-mark-soft: #15301b;
-    --room-kitchen: #f0a07c;
-    --room-bathroom: #7ab8e6;
-    --room-living: #bf9cf0;
-    --room-bedroom: #e892b8;
-    --room-laundry: #6fd0c4;
-    --room-outside: #97cf85;
-    --room-general: #b1afc6;
     --shadow: none;
     color-scheme: dark;
   }

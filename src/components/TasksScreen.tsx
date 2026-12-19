@@ -9,9 +9,6 @@ import { useQuickCompletion } from '../state/useQuickCompletion'
 import { useSkip } from '../state/useSkip'
 import { draftToNewTask, useAddTask } from '../state/useAddTask'
 import { isFiltering, matchesFilter, NO_FILTER, SEARCH_FROM_TASKS, type TaskFilter } from '../lib/taskFilter'
-import { ROOMS } from '../lib/rooms'
-import { groupByRoom, tasksWithoutRoom } from '../lib/roomOrganize'
-import { OrganizeRoomsSheet } from './OrganizeRoomsSheet'
 import { TaskCard, completedByLabel } from './TaskCard'
 import { TaskForm, type TaskDraft } from './TaskForm'
 import { TaskHistory } from './TaskHistory'
@@ -24,17 +21,6 @@ type OwnerFilter = 'all' | 'mine' | 'everyone' | 'others'
 
 /** How far back the done section reaches before the rest folds away. */
 const RECENT_DONE_DAYS = 7
-
-/** Whether the list was last grouped by room on this device. */
-const GROUP_BY_ROOM_KEY = 'househero.groupByRoom'
-
-function readGroupByRoom(): boolean {
-  try {
-    return localStorage.getItem(GROUP_BY_ROOM_KEY) === '1'
-  } catch {
-    return false
-  }
-}
 
 /** Every task in the selected space, whether or not it needs anything today. */
 export function TasksScreen() {
@@ -53,18 +39,6 @@ export function TasksScreen() {
   const [ownerFilter, setOwnerFilter] = useState<OwnerFilter>('all')
   const [showOlderDone, setShowOlderDone] = useState(false)
   const [filter, setFilter] = useState<TaskFilter>(NO_FILTER)
-  const [organizing, setOrganizing] = useState(false)
-  const [byRoom, setByRoom] = useState(readGroupByRoom)
-
-  function toggleByRoom() {
-    const next = !byRoom
-    setByRoom(next)
-    try {
-      localStorage.setItem(GROUP_BY_ROOM_KEY, next ? '1' : '0')
-    } catch {
-      // Private mode: the choice just lasts until the screen closes.
-    }
-  }
   const { quickComplete, pickFor, sheet: completionSheet } = useQuickCompletion()
 
   // A time-limited task's status turns on the clock, not just the calendar
@@ -295,18 +269,7 @@ export function TasksScreen() {
   )
   const olderDone = completedVisible.filter((task) => !recentDone.includes(task))
 
-  // Only rooms some task here is actually in are worth a filter chip.
-  const roomsInUse = ROOMS.filter((id) => spaceTasks.some((task) => task.room === id))
   const nothingMatches = isFiltering(filter) && visibleCount === 0 && completedVisible.length === 0
-  const withoutRoom = tasksWithoutRoom(openTasks)
-  // Grouped by room, the owner tabs still decide which tasks are in view.
-  const roomGroups = byRoom
-    ? groupByRoom([
-        ...(showMine ? ownerGroups.mine : []),
-        ...(showEveryone ? ownerGroups.everyone : []),
-        ...(showOthers ? ownerGroups.others : []),
-      ])
-    : []
 
   return (
     <div className="screen fade-in">
@@ -336,45 +299,6 @@ export function TasksScreen() {
                 placeholder={t.tasks.searchPlaceholder}
                 aria-label={t.tasks.searchAria}
               />
-              {roomsInUse.length > 1 && (
-                <div className="chip-row" role="group" aria-label={t.tasks.roomFilterAria}>
-                  {roomsInUse.map((id) => (
-                    <button
-                      key={id}
-                      type="button"
-                      aria-pressed={filter.room === id}
-                      className={filter.room === id ? `filter-chip filter-chip-active task-room room-${id}` : `filter-chip task-room room-${id}`}
-                      onClick={() => setFilter({ ...filter, room: filter.room === id ? null : id })}
-                    >
-                      {t.rooms[id]}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-          {(withoutRoom.length > 0 || roomsInUse.length > 0) && (
-            <div className="room-tools">
-              {roomsInUse.length > 0 && (
-                <button
-                  type="button"
-                  aria-pressed={byRoom}
-                  className={byRoom ? 'filter-chip filter-chip-active' : 'filter-chip'}
-                  onClick={toggleByRoom}
-                >
-                  {t.tasks.groupByRoom}
-                </button>
-              )}
-              {withoutRoom.length > 0 && (
-                <button
-                  type="button"
-                  className="link-button"
-                  aria-label={t.organizeRooms.openAria(withoutRoom.length)}
-                  onClick={() => setOrganizing(true)}
-                >
-                  {t.organizeRooms.open}
-                </button>
-              )}
             </div>
           )}
           <div className="segmented owner-filter" role="tablist">
@@ -420,29 +344,21 @@ export function TasksScreen() {
 
           {nothingMatches && <p className="muted task-filter-empty">{t.tasks.noMatches}</p>}
 
-          {byRoom &&
-            roomGroups.map((group) => (
-              <section key={group.room ?? 'none'} className="task-group room-group">
-                <h3 className="group-title">{group.room ? t.rooms[group.room] : t.tasks.noRoomGroup}</h3>
-                {group.tasks.map(renderCard)}
-              </section>
-            ))}
-
-          {!byRoom && showMine && ownerGroups.mine.length > 0 && (
+          {showMine && ownerGroups.mine.length > 0 && (
             <section className="task-group">
               {ownerFilter === 'all' && <h3 className="group-title">{t.tasks.groupMine}</h3>}
               {ownerGroups.mine.map(renderCard)}
             </section>
           )}
 
-          {!byRoom && showEveryone && ownerGroups.everyone.length > 0 && (
+          {showEveryone && ownerGroups.everyone.length > 0 && (
             <section className="task-group">
               {ownerFilter === 'all' && <h3 className="group-title">{t.tasks.groupEveryone}</h3>}
               {ownerGroups.everyone.map(renderCard)}
             </section>
           )}
 
-          {!byRoom && showOthers && ownerGroups.others.length > 0 && (
+          {showOthers && ownerGroups.others.length > 0 && (
             <section className="task-group">
               {ownerFilter === 'all' && <h3 className="group-title">{t.tasks.groupOthers}</h3>}
               {ownerGroups.others.map(renderCard)}
@@ -505,19 +421,6 @@ export function TasksScreen() {
             await addTask(draft)
             setDuplicating(null)
           }}
-        />
-      )}
-      {organizing && (
-        <OrganizeRoomsSheet
-          tasks={withoutRoom}
-          onSaveRoom={async (taskId, room) => {
-            patchTask(await api.setTaskRoom(taskId, room))
-          }}
-          onDone={(saved) => {
-            setOrganizing(false)
-            if (saved > 0) toast.show(t.organizeRooms.saved(saved))
-          }}
-          onCancel={() => setOrganizing(false)}
         />
       )}
       {viewingHistory && <TaskHistory task={viewingHistory} onClose={() => setViewingHistory(null)} />}

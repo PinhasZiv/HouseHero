@@ -3,9 +3,8 @@ import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSessi
 import { cardAction } from './support/cardAction'
 import { openHome } from './support/nav'
 
-// Stage 2b: the task form opens on name, room and how often - enough to
-// save - with ideas for common chores; the rest waits under "more options".
-// The task list can give rooms to tasks that have none, and group by room.
+// Stage 2b: the task form opens on a name and how often - enough to save -
+// with ideas for common chores; the rest waits under "more options".
 
 async function seed(page: import('@playwright/test').Page, db: FakeDb) {
   await seedSession(page)
@@ -82,7 +81,7 @@ test.describe('the two-step task form', () => {
     expect(db.tasks.find((row) => row.title === 'לסדר את החדר')?.recurrence_mode).toBe('weekly_days')
   })
 
-  test('an idea fills the name, room, rhythm and length, then steps aside', async ({ page }) => {
+  test('an idea fills the name, rhythm and length, then steps aside', async ({ page }) => {
     const db = makeFakeDb({ tasks: [task('t', 'קיים')] })
     await seed(page, db)
     await page.goto('/')
@@ -93,14 +92,13 @@ test.describe('the two-step task form', () => {
     await ideas.getByRole('button', { name: 'להחליף מצעים' }).click()
 
     await expect(form.locator('#task-title')).toHaveValue('להחליף מצעים')
-    await expect(form.getByRole('button', { name: 'חדר שינה' })).toHaveAttribute('aria-pressed', 'true')
     await expect(form.getByRole('button', { name: 'כל שבועיים', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect(ideas).toHaveCount(0)
 
     await form.getByRole('button', { name: 'הוספת משימה' }).click()
     await expect.poll(() => db.tasks.find((row) => row.title === 'להחליף מצעים')?.interval_days).toBe(14)
     const created = db.tasks.find((row) => row.title === 'להחליף מצעים')!
-    expect(created.room).toBe('bedroom')
+    expect(created.room ?? null).toBeNull()
     expect(created.duration_minutes).toBe(15)
     expect(created.points).toBe(10)
   })
@@ -129,70 +127,5 @@ test.describe('the two-step task form', () => {
     await expect(form.getByRole('button', { name: 'ימים קבועים בשבוע' })).toBeVisible()
     await expect(form.locator('.more-options')).toHaveAttribute('open', '')
     await expect(form.getByLabel('שעת התזכורת של המשימה')).toHaveValue('14:00')
-  })
-})
-
-test.describe('sorting tasks by room', () => {
-  const tasks = () => [
-    task('dish', 'להכניס מדיח'),
-    task('album', 'לבחור תמונות לאלבום'),
-    task('toilet', 'ניקוי שירותים', { room: 'bathroom' }),
-  ]
-
-  test('guesses a room for each task without one and saves only on save', async ({ page }) => {
-    const db = makeFakeDb({ tasks: tasks() })
-    await seed(page, db)
-    await page.goto('/')
-    await openHome(page, 'משימות')
-
-    await page.getByRole('button', { name: 'סידור 2 משימות בלי חדר' }).click()
-    const sheet = page.getByRole('dialog', { name: 'לאיזה חדר שייכת כל משימה?' })
-    await expect(sheet.getByLabel('החדר של להכניס מדיח')).toHaveValue('kitchen')
-    await expect(sheet.getByLabel('החדר של לבחור תמונות לאלבום')).toHaveValue('')
-    // Nothing is written while choosing.
-    expect(db.tasks.find((row) => row.id === 'dish')?.room ?? null).toBeNull()
-
-    await sheet.getByLabel('החדר של לבחור תמונות לאלבום').selectOption('living')
-    await sheet.getByRole('button', { name: 'שמירת 2 משימות' }).click()
-
-    await expect(page.getByText('2 משימות קיבלו חדר.')).toBeVisible()
-    expect(db.tasks.find((row) => row.id === 'dish')?.room).toBe('kitchen')
-    expect(db.tasks.find((row) => row.id === 'album')?.room).toBe('living')
-    expect(db.tasks.find((row) => row.id === 'toilet')?.room).toBe('bathroom')
-    await expect(page.getByRole('button', { name: /בלי חדר$/ })).toHaveCount(0)
-  })
-
-  test('a task left with no room and a cancel both change nothing', async ({ page }) => {
-    const db = makeFakeDb({ tasks: tasks() })
-    await seed(page, db)
-    await page.goto('/')
-    await openHome(page, 'משימות')
-
-    await page.getByRole('button', { name: 'סידור 2 משימות בלי חדר' }).click()
-    let sheet = page.getByRole('dialog', { name: 'לאיזה חדר שייכת כל משימה?' })
-    await sheet.getByRole('button', { name: 'ביטול' }).click()
-    await expect(sheet).toHaveCount(0)
-
-    await page.getByRole('button', { name: 'סידור 2 משימות בלי חדר' }).click()
-    sheet = page.getByRole('dialog', { name: 'לאיזה חדר שייכת כל משימה?' })
-    await sheet.getByRole('button', { name: 'שמירת משימה אחת' }).click()
-    await expect(page.getByText('משימה אחת קיבלה חדר.')).toBeVisible()
-    expect(db.tasks.find((row) => row.id === 'album')?.room ?? null).toBeNull()
-    expect(db.tasks.find((row) => row.id === 'dish')?.room).toBe('kitchen')
-  })
-
-  test('the list can be grouped by room, and remembers it', async ({ page }) => {
-    await seed(page, makeFakeDb({ tasks: [...tasks(), task('pan', 'לנקות כיריים', { room: 'kitchen' })] }))
-    await page.goto('/')
-    await openHome(page, 'משימות')
-
-    await page.getByRole('button', { name: 'קיבוץ לפי חדר' }).click()
-    await expect(page.locator('.room-group .group-title')).toHaveText(['מטבח', 'אמבטיה', 'בלי חדר'])
-    await expect(page.locator('.room-group').first().locator('.task-card')).toHaveCount(1)
-
-    await page.reload()
-    await openHome(page, 'משימות')
-    await expect(page.getByRole('button', { name: 'קיבוץ לפי חדר' })).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.locator('.room-group')).toHaveCount(3)
   })
 })

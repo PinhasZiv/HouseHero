@@ -25,16 +25,6 @@ export const en: Strings = {
     sectionsAria: 'Switch section',
   },
 
-  rooms: {
-    kitchen: 'Kitchen',
-    bathroom: 'Bathroom',
-    living: 'Living room',
-    bedroom: 'Bedroom',
-    laundry: 'Laundry',
-    outside: 'Outside',
-    general: 'General',
-  },
-
   common: {
     cancel: 'Cancel',
     save: 'Save',
@@ -238,7 +228,6 @@ export const en: Strings = {
     cadenceOption: { once: 'Once', daily: 'Every day', weekly: 'Every week', biweekly: 'Every 2 weeks', monthly: 'Every month', custom: 'Custom' },
     templates: 'Ideas',
     templatesAria: 'Common household chores',
-    room: 'Where',
     duration: 'About how long',
     durationOption: (minutes: number) => (minutes >= 60 ? `${minutes / 60} h` : `${minutes} min`),
     durationLabel: (minutes: number) => (minutes >= 60 && minutes % 60 === 0 ? `~${minutes / 60} h` : `~${minutes} min`),
@@ -306,23 +295,9 @@ export const en: Strings = {
     errorFinalReminder: 'The final reminder must be between 1 and 1440 minutes before the end.',
   },
 
-  organizeRooms: {
-    open: 'Sort by room',
-    openAria: (n: number) => `Give ${n === 1 ? 'one task' : `${n} tasks`} a room`,
-    title: 'Which room is each task in?',
-    body: 'I guessed from the names. Change any before saving; a task left with no room stays as it is.',
-    roomFor: (name: string) => `Room for ${name}`,
-    noRoom: 'No room',
-    save: (n: number) => (n === 0 ? 'Save' : n === 1 ? 'Save 1 task' : `Save ${n} tasks`),
-    saved: (n: number) => (n === 1 ? '1 task now has a room.' : `${n} tasks now have a room.`),
-  },
-
   tasks: {
-    groupByRoom: 'Group by room',
-    noRoomGroup: 'No room',
     searchPlaceholder: 'Search tasks',
     searchAria: 'Search tasks',
-    roomFilterAria: 'Filter by room',
     noMatches: 'No tasks match.',
     empty: 'No tasks in this space yet.',
     emptyBody: 'Add a task, give it points and a reminder time.',
