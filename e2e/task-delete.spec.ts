@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb } from './support/mockSupabase'
+import { cardAction } from './support/cardAction'
 import { openHome } from './support/nav'
 
 /** A date `offset` days from "today" as the app itself sees it - the fake
@@ -37,7 +38,7 @@ test.describe('deleting a task', () => {
     await seed(page, db)
     await page.goto('/')
     await openHome(page, 'משימות')
-    await page.locator('.task-card', { hasText: 'לשטוף כלים' }).getByRole('button', { name: 'עריכת לשטוף כלים' }).click()
+    await cardAction(page.locator('.task-card', { hasText: 'לשטוף כלים' }), 'עריכת לשטוף כלים')
 
     await page.getByRole('button', { name: 'מחיקת המשימה' }).click()
     const sheet = page.locator('.sheet:not(:has(form))', { hasText: 'מחיקת המשימה' })
@@ -65,7 +66,7 @@ test.describe('deleting a task', () => {
     await seed(page, db)
     await page.goto('/')
     await openHome(page, 'משימות')
-    await page.locator('.task-card', { hasText: 'לשטוף כלים' }).getByRole('button', { name: 'עריכת לשטוף כלים' }).click()
+    await cardAction(page.locator('.task-card', { hasText: 'לשטוף כלים' }), 'עריכת לשטוף כלים')
 
     await page.getByRole('button', { name: 'מחיקת המשימה' }).click()
     await page.locator('.sheet:not(:has(form))', { hasText: 'מחיקת המשימה' }).getByRole('button', { name: 'מחיקת המשימה' }).click()

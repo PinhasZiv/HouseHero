@@ -114,6 +114,8 @@ export const en: Strings = {
     unwaterAria: (name: string) => `Undo completing ${name}`,
     completionUndone: (name: string) => `Undid completing ${name}.`,
     snoozeAria: (name: string) => `Snooze the reminder for ${name}`,
+    actionMore: 'More',
+    moreActionsAria: (name: string) => `More actions for ${name}`,
     actionSnooze: 'Snooze',
     actionResume: 'Resume',
     actionSkip: 'Skip',

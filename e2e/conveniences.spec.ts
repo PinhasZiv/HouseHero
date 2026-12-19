@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb, type FakeTask } from './support/mockSupabase'
+import { cardAction } from './support/cardAction'
 
 /** "Today" as the app itself sees it - the fake profile's own timezone. */
 function appToday(): string {
@@ -63,7 +64,7 @@ test('snoozing until the morning puts the reminder off to the next 08:00', async
   await seed(page, db)
   await page.goto('/')
 
-  await page.locator('.task-card', { hasText: 'לשטוף כלים' }).getByRole('button', { name: /השהיית התזכורת/ }).click()
+  await cardAction(page.locator('.task-card', { hasText: 'לשטוף כלים' }), /השהיית התזכורת/)
   const sheet = page.getByRole('dialog', { name: /השהיית תזכורת/ })
   await sheet.getByRole('button', { name: 'בבוקר ב-08:00' }).click()
 

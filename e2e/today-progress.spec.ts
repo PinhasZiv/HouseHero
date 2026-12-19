@@ -129,9 +129,15 @@ test("a card's actions say what they do, and Today's due list drops its repeated
   await seed(page, db)
   await page.goto('/')
 
+  // Snooze and skip are two occasional actions, so they sit behind one
+  // "more" button rather than as two buttons on the card.
   const card = page.locator('.task-card', { hasText: 'לפרוק את המדיח' })
-  await expect(card.getByRole('button', { name: 'השהיית התזכורת של לפרוק את המדיח' })).toContainText('השהיה')
-  await expect(card.getByRole('button', { name: 'דילוג על לפרוק את המדיח הפעם' })).toContainText('דילוג')
+  await expect(card.locator('.card-action')).toHaveCount(1)
+  await card.getByRole('button', { name: 'פעולות נוספות: לפרוק את המדיח' }).click()
+  const menu = page.getByRole('dialog', { name: 'לפרוק את המדיח' })
+  await expect(menu.getByRole('button', { name: 'השהיית התזכורת של לפרוק את המדיח' })).toContainText('השהיה')
+  await expect(menu.getByRole('button', { name: 'דילוג על לפרוק את המדיח הפעם' })).toContainText('דילוג')
+  await menu.getByRole('button', { name: 'ביטול' }).click()
   await expect(card.locator('.badge-due')).toHaveCount(0)
 })
 
@@ -183,4 +189,28 @@ test('closing the last task of the day gets a short moment, once a day', async (
   await markDone(page, 'להוציא את הזבל')
   await expect(page.getByText('+10 נקודות', { exact: false })).toBeVisible()
   await expect(page.locator('.day-closed')).toHaveCount(0)
+})
+
+test('a lone occasional action stays on the card, and a snoozed card keeps its resume button in sight', async ({ page }) => {
+  const db = makeFakeDb({ tasks: [task('once', 'להרכיב מדף', { task_type: 'one_time', recurrence_mode: null, interval_days: null })] })
+  await seed(page, db)
+  await page.goto('/')
+
+  const card = page.locator('.task-card', { hasText: 'להרכיב מדף' })
+  // A one-time task can only be snoozed - one action, on the card itself.
+  await expect(card.getByRole('button', { name: 'השהיית התזכורת של להרכיב מדף' })).toBeVisible()
+  await expect(card.getByRole('button', { name: /פעולות נוספות/ })).toHaveCount(0)
+})
+
+test('choosing from the menu closes it before the next sheet opens', async ({ page }) => {
+  const db = makeFakeDb({ tasks: [task('a', 'לפרוק את המדיח')] })
+  await seed(page, db)
+  await page.goto('/')
+
+  await page.locator('.task-card', { hasText: 'לפרוק את המדיח' }).getByRole('button', { name: /פעולות נוספות/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'השהיית התזכורת של לפרוק את המדיח' }).click()
+  // Only the snooze picker is open now, not the menu under it.
+  await expect(page.getByRole('dialog')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })

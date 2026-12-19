@@ -7,6 +7,7 @@ import {
   seedSession,
   type FakeDb,
 } from './support/mockSupabase'
+import { cardAction } from './support/cardAction'
 
 /** A date `offset` days from "today" as the app itself sees it - the fake
  *  profile's own timezone, which runs ahead of UTC late in the evening. */
@@ -69,7 +70,7 @@ test.describe('snoozing a reminder', () => {
     await expect(card).toBeVisible()
     await expect(page.getByText('באיחור')).toBeVisible()
 
-    await card.getByRole('button', { name: /השהיית התזכורת/ }).click()
+    await cardAction(card, /השהיית התזכורת/)
 
     const sheet = page.locator('.sheet', { hasText: 'השהיית תזכורת' })
     await expect(sheet).toBeVisible()

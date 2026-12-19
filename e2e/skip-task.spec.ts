@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb } from './support/mockSupabase'
+import { cardAction } from './support/cardAction'
 
 // Skipping one occurrence of a recurring task - "not needed this time", the
 // dishwasher example. Settles the day without counting as late and without
@@ -68,7 +69,7 @@ test.describe('skipping a recurring task occurrence', () => {
 
     const card = page.locator('.task-card', { hasText: 'להכניס מדיח' })
     await expect(card).toBeVisible()
-    await card.getByRole('button', { name: /דילוג על .* הפעם/ }).click()
+    await cardAction(card, /דילוג על .* הפעם/)
 
     await expect(page.locator('.toast')).toContainText('דילגת על להכניס מדיח הפעם')
 
@@ -100,7 +101,7 @@ test.describe('skipping a recurring task occurrence', () => {
     await page.goto('/')
 
     const card = page.locator('.task-card', { hasText: 'להכניס מדיח' })
-    await card.getByRole('button', { name: /דילוג על .* הפעם/ }).click()
+    await cardAction(card, /דילוג על .* הפעם/)
     await expect(page.locator('.toast')).toBeVisible()
 
     await page.locator('.toast-action').click()
@@ -133,7 +134,7 @@ test.describe('skipping a recurring task occurrence', () => {
     await page.goto('/')
 
     const card = page.locator('.task-card', { hasText: 'להכניס מדיח' })
-    await card.getByRole('button', { name: /דילוג על .* הפעם/ }).click()
+    await cardAction(card, /דילוג על .* הפעם/)
     await expect(page.locator('.toast')).toBeVisible()
 
     const doneSection = page.locator('.completed-group', { hasText: 'בוצעו היום' })

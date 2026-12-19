@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb, type FakeTask } from './support/mockSupabase'
+import { cardAction } from './support/cardAction'
 import { openHome } from './support/nav'
 
 // A time-limited task: relevant only inside a start/end window, reminding on
@@ -221,7 +222,7 @@ test.describe('cancelling a time-limited task', () => {
     await page.goto('/')
     await openHome(page, 'משימות')
 
-    await page.locator('.task-card', { hasText: 'לקנות חלב' }).getByRole('button', { name: 'ביטול לקנות חלב' }).click()
+    await cardAction(page.locator('.task-card', { hasText: 'לקנות חלב' }), 'ביטול לקנות חלב')
 
     // The cancel action is async (a real round trip through the mock) - wait
     // for its visible effect before asserting on the server-side state.
@@ -275,10 +276,7 @@ test.describe('a time-limited task whose window has already closed', () => {
     await openHome(page, 'משימות')
     await page.locator('.completed-group summary').click()
 
-    await page
-      .locator('.completed-group .task-card', { hasText: 'לאסוף חבילה מהדואר' })
-      .getByRole('button', { name: 'שכפול לאסוף חבילה מהדואר' })
-      .click()
+    await cardAction(page.locator('.completed-group .task-card', { hasText: 'לאסוף חבילה מהדואר' }), 'שכפול לאסוף חבילה מהדואר')
 
     await expect(page.getByRole('heading', { name: 'משימה חדשה' })).toBeVisible()
     await expect(page.locator('#task-title')).toHaveValue('לאסוף חבילה מהדואר')

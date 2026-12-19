@@ -12,7 +12,9 @@ import {
 import { useI18n, type Language } from '../lib/i18n'
 import type { Task } from '../lib/types'
 import { useApp } from '../state/AppState'
-import { CheckIcon, ClockIcon, CopyIcon, PencilIcon, SkipIcon, StarIcon, UndoIcon, XIcon } from './Icons'
+import { CheckIcon, ClockIcon, CopyIcon, DotsIcon, PencilIcon, SkipIcon, StarIcon, UndoIcon, XIcon } from './Icons'
+import { splitCardActions, type CardActionId } from '../lib/cardActions'
+import { CardActionsSheet } from './CardActionsSheet'
 
 /** Who completed it: you, someone else by name, or nobody yet. */
 export type CompletedBy = PersonLabel
@@ -104,6 +106,7 @@ export function TaskCard({
   const { reminderOverrides, isPaused } = useApp()
   const [busy, setBusy] = useState(false)
   const [justCompleted, setJustCompleted] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const info = withPause(classify(task, today), isPaused(task))
 
   // Marked today but dated earlier: shown exactly like a completion today.
@@ -235,6 +238,27 @@ export function TaskCard({
       ? formatTime(override?.hour ?? task.reminder_hour, override?.minute ?? task.reminder_minute)
       : null
 
+  // Every secondary action this card can offer right now; splitCardActions
+  // decides which sit on the card and which go behind "more".
+  const actions: Record<CardActionId, { run: () => void | Promise<void>; aria: string; label: string; icon: JSX.Element }> = {
+    resume: { run: cancelSnooze, aria: t.task.cancelSnoozeAria(task.title), label: t.task.actionResume, icon: <UndoIcon size={18} /> },
+    undoSkip: { run: undoSkip, aria: t.task.undoSkipAria(task.title), label: t.task.actionRestore, icon: <UndoIcon size={18} /> },
+    snooze: { run: () => onSnooze?.(), aria: t.task.snoozeAria(task.title), label: t.task.actionSnooze, icon: <ClockIcon size={18} /> },
+    skip: { run: skipTask, aria: t.task.skipAria(task.title), label: t.task.actionSkip, icon: <SkipIcon size={18} /> },
+    cancel: { run: cancelTask, aria: t.task.cancelAria(task.title), label: t.task.actionCancel, icon: <XIcon size={17} /> },
+    duplicate: { run: () => onDuplicate?.(), aria: t.task.duplicateAria(task.title), label: t.task.actionDuplicate, icon: <CopyIcon size={17} /> },
+    edit: { run: () => onEdit?.(), aria: t.task.editAria(task.title), label: t.task.actionEdit, icon: <PencilIcon size={17} /> },
+  }
+  const available: CardActionId[] = []
+  if (onCancelSnooze) available.push('resume')
+  if (onUndoSkip) available.push('undoSkip')
+  if (onSnooze) available.push('snooze')
+  if (onSkip) available.push('skip')
+  if (onCancel) available.push('cancel')
+  if (onDuplicate) available.push('duplicate')
+  if (onEdit) available.push('edit')
+  const { inline, menu } = splitCardActions(available)
+
   return (
     <article
       className={`task-card task-${shownStatus} ${justCompleted ? 'task-just-completed' : ''} ${highlighted ? 'task-highlight' : ''}`}
@@ -332,83 +356,40 @@ export function TaskCard({
         </p>
       </button>
 
-      {onSnooze && (
+      {inline.map((id) => (
+        <button
+          key={id}
+          type="button"
+          className="icon-button card-action"
+          onClick={() => void actions[id].run()}
+          disabled={busy && id !== 'duplicate' && id !== 'edit'}
+          aria-label={actions[id].aria}
+        >
+          {actions[id].icon}
+          <span className="card-action-label" aria-hidden="true">{actions[id].label}</span>
+        </button>
+      ))}
+
+      {menu.length > 0 && (
         <button
           type="button"
           className="icon-button card-action"
-          onClick={onSnooze}
+          onClick={() => setMenuOpen(true)}
           disabled={busy}
-          aria-label={t.task.snoozeAria(task.title)}
+          aria-label={t.task.moreActionsAria(task.title)}
+          aria-haspopup="dialog"
         >
-          <ClockIcon size={18} />
-          <span className="card-action-label" aria-hidden="true">{t.task.actionSnooze}</span>
+          <DotsIcon size={18} />
+          <span className="card-action-label" aria-hidden="true">{t.task.actionMore}</span>
         </button>
       )}
 
-      {onCancelSnooze && (
-        <button
-          type="button"
-          className="icon-button card-action"
-          onClick={cancelSnooze}
-          disabled={busy}
-          aria-label={t.task.cancelSnoozeAria(task.title)}
-        >
-          <UndoIcon size={18} />
-          <span className="card-action-label" aria-hidden="true">{t.task.actionResume}</span>
-        </button>
-      )}
-
-      {onSkip && (
-        <button
-          type="button"
-          className="icon-button card-action"
-          onClick={skipTask}
-          disabled={busy}
-          aria-label={t.task.skipAria(task.title)}
-        >
-          <SkipIcon size={18} />
-          <span className="card-action-label" aria-hidden="true">{t.task.actionSkip}</span>
-        </button>
-      )}
-
-      {onUndoSkip && (
-        <button
-          type="button"
-          className="icon-button card-action"
-          onClick={undoSkip}
-          disabled={busy}
-          aria-label={t.task.undoSkipAria(task.title)}
-        >
-          <UndoIcon size={18} />
-          <span className="card-action-label" aria-hidden="true">{t.task.actionRestore}</span>
-        </button>
-      )}
-
-      {onCancel && (
-        <button
-          type="button"
-          className="icon-button card-action"
-          onClick={cancelTask}
-          disabled={busy}
-          aria-label={t.task.cancelAria(task.title)}
-        >
-          <XIcon size={17} />
-          <span className="card-action-label" aria-hidden="true">{t.task.actionCancel}</span>
-        </button>
-      )}
-
-      {onDuplicate && (
-        <button type="button" className="icon-button card-action" onClick={onDuplicate} aria-label={t.task.duplicateAria(task.title)}>
-          <CopyIcon size={17} />
-          <span className="card-action-label" aria-hidden="true">{t.task.actionDuplicate}</span>
-        </button>
-      )}
-
-      {onEdit && (
-        <button type="button" className="icon-button card-action" onClick={onEdit} aria-label={t.task.editAria(task.title)}>
-          <PencilIcon size={17} />
-          <span className="card-action-label" aria-hidden="true">{t.task.actionEdit}</span>
-        </button>
+      {menuOpen && (
+        <CardActionsSheet
+          title={task.title}
+          items={menu.map((id) => ({ id, ...actions[id] }))}
+          onClose={() => setMenuOpen(false)}
+        />
       )}
     </article>
   )

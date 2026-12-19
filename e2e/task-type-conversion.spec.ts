@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb } from './support/mockSupabase'
+import { cardAction } from './support/cardAction'
 import { openHome } from './support/nav'
 
 /** A date `offset` days from "today" as the app itself sees it - the fake
@@ -49,7 +50,7 @@ test.describe('converting a completed recurring task to one-time', () => {
     // It's still open (recurring, due today) before the edit.
     await expect(page.locator('.task-card', { hasText: 'לאסוף AirTag' })).toBeVisible()
 
-    await page.locator('.task-card', { hasText: 'לאסוף AirTag' }).getByRole('button', { name: 'עריכת לאסוף AirTag' }).click()
+    await cardAction(page.locator('.task-card', { hasText: 'לאסוף AirTag' }), 'עריכת לאסוף AirTag')
     await page.getByRole('button', { name: 'חד-פעמית' }).click()
     await page.locator('.sheet').getByRole('button', { name: 'שמירה' }).click()
 
@@ -81,7 +82,7 @@ test.describe('converting a completed recurring task to one-time', () => {
     await page.goto('/')
     await openHome(page, 'משימות')
 
-    await page.locator('.task-card', { hasText: 'לשטוף כלים' }).getByRole('button', { name: 'עריכת לשטוף כלים' }).click()
+    await cardAction(page.locator('.task-card', { hasText: 'לשטוף כלים' }), 'עריכת לשטוף כלים')
     await page.getByRole('button', { name: 'חד-פעמית' }).click()
     await page.locator('.sheet').getByRole('button', { name: 'שמירה' }).click()
 
