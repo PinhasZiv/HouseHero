@@ -15,6 +15,7 @@ export const he = {
 
   nav: {
     today: 'היום',
+    week: 'שבוע',
     tasks: 'משימות',
     rewards: 'תגמולים',
     stats: 'סטטיסטיקות',
@@ -308,6 +309,21 @@ export const he = {
     errorReminderIntervalHours: 'תדירות התזכורת צריכה להיות בין שעה אחת ל-72 שעות.',
     errorReminderDaily: 'התזכורת היומית צריכה לחזור כל 1 עד 30 ימים.',
     errorFinalReminder: 'התזכורת האחרונה צריכה להיות בין דקה ל-1440 דקות לפני הסיום.',
+  },
+
+  week: {
+    title: 'השבוע',
+    subtitle: 'מה מחכה בכל יום, לפי הקצב של כל משימה.',
+    dayAria: (day: string, n: number) => `${day}: ${n === 0 ? 'אין משימות' : n === 1 ? 'משימה אחת' : `${n} משימות`}`,
+    load: (minutes: number) => `כ-${minutes} דק'`,
+    heavy: (minutes: number) => `עמוס · כ-${minutes} דק'`,
+    free: 'יום פנוי',
+    move: 'הזזה',
+    moveAria: (name: string) => `הזזת ${name} ליום אחר`,
+    repeat: 'חוזרת',
+    moveTitle: (name: string) => `לאיזה יום להזיז את ${name}?`,
+    moveBody: 'רק הפעם הזאת זזה. אחרי שמסמנים אותה, המשימה ממשיכה בקצב הרגיל שלה.',
+    moved: (name: string, day: string) => `${name} עברה ל${day}.`,
   },
 
   tasks: {

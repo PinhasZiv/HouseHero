@@ -130,6 +130,7 @@ async function smallTargets(page: Page) {
 
 const SCREENS = [
   ['today', '/'],
+  ['week', '/?tab=week'],
   ['tasks', '/?tab=tasks'],
   ['rewards', '/?tab=rewards'],
   ['stats', '/?tab=stats'],

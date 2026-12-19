@@ -10,7 +10,7 @@ describe('routeFromParam', () => {
     expect(routeFromParam(section)).toEqual({ tab: 'home', section })
   })
 
-  it.each(['today', 'plants', 'home', 'more'] as const)('keeps %s as a tab of its own', (tab) => {
+  it.each(['today', 'week', 'plants', 'home', 'more'] as const)('keeps %s as a tab of its own', (tab) => {
     expect(routeFromParam(tab).tab).toBe(tab)
   })
 
@@ -22,6 +22,11 @@ describe('routeFromParam', () => {
 describe('visibleTabs', () => {
   it('shows at most five tabs', () => {
     expect(visibleTabs(true).length).toBeLessThanOrEqual(5)
+  })
+
+  it('puts the week right after Today', () => {
+    expect(visibleTabs(false)).toEqual(['today', 'week', 'home', 'more'])
+    expect(visibleTabs(true)).toEqual(['today', 'week', 'plants', 'home', 'more'])
   })
 
   it('hides Plants until plants are on', () => {

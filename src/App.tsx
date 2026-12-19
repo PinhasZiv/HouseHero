@@ -14,8 +14,9 @@ import { PlantsScreen } from './components/plants/PlantsScreen'
 import { applyLanguageToDocument, useI18n } from './lib/i18n'
 import { useBackClose } from './lib/useDialog'
 import { readParam, stripParam } from './lib/urlParams'
-import { DotsIcon, HomeIcon, HouseMark, LeafIcon, StarIcon, TodayIcon } from './components/Icons'
+import { DotsIcon, HomeIcon, HouseMark, LeafIcon, StarIcon, TodayIcon, WeekIcon } from './components/Icons'
 import { HOME_SECTIONS, routeFromParam, visibleTabs, type HomeSection, type Tab } from './lib/navigation'
+import { WeekScreen } from './components/WeekScreen'
 
 // Stats is the heaviest screen and the one opened least, so it is not part
 // of the first download. It is fetched in the background right after start
@@ -34,6 +35,7 @@ const StatsScreen = lazy(() => loadStats().then((module) => ({ default: module.S
 // per render.
 const TAB_ICONS: Record<Tab, (props: { size?: number }) => JSX.Element> = {
   today: TodayIcon,
+  week: WeekIcon,
   plants: LeafIcon,
   home: HomeIcon,
   more: DotsIcon,
@@ -174,6 +176,7 @@ function Shell() {
 
       <main className="app-body">
         {shown === 'today' && <TodayScreen onManageTasks={() => openHome('tasks')} />}
+        {shown === 'week' && <WeekScreen />}
         {shown === 'plants' && <PlantsScreen />}
         {shown === 'home' && (
           <>

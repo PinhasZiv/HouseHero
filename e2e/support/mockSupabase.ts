@@ -130,6 +130,8 @@ export interface FakeDb {
   otherPeople: { id: string; display_name: string | null; avatar_url: string | null; email: string | null; lifetime_points: number; spendable_points: number }[]
   /** Every send-assignment invocation this session made, in call order. */
   assignmentNotifications: { taskId: string }[]
+  /** Occurrences moved on the weekly board (reschedule_occurrence). */
+  reschedules?: { taskId: string; dueDate: string }[]
   /** Every send-redemption invocation this session made, in call order. */
   redemptionNotifications: { redemptionId: string }[]
   /** While true, every REST call fails with a server error. (A 500 rather
@@ -441,6 +443,16 @@ export async function installSupabaseMock(page: Page, db: FakeDb): Promise<void>
         const event = applySkipTask(db, body.p_task as string, body.p_today as string)
         if (!event) return json(route, { message: 'not_recurring' }, 404)
         return json(route, wantsSingle ? event : [event])
+      }
+      if (fn === 'reschedule_occurrence') {
+        // Mirrors 0023: open, not time-limited, never into the past; only
+        // due_date changes.
+        const task = db.tasks.find((t) => t.id === body.p_task)
+        if (!task || task.is_done || task.task_type === 'time_limited') return json(route, { message: 'not_movable' }, 400)
+        if ((body.p_due as string) < (body.p_today as string)) return json(route, { message: 'past_date' }, 400)
+        task.due_date = body.p_due as string
+        db.reschedules = [...(db.reschedules ?? []), { taskId: task.id, dueDate: task.due_date }]
+        return json(route, wantsSingle ? task : [task])
       }
       if (fn === 'undo_last_skip') {
         const task = applyUndoLastSkip(db, body.p_task as string)
