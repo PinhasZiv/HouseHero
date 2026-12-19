@@ -11,6 +11,7 @@ import { useToast } from '../Toast'
 import { PlantCard, wateredByLabel } from './PlantCard'
 import { PlantForm, type PlantDraft } from './PlantForm'
 import { PlantHistory } from './PlantHistory'
+import { HappyPlant } from '../Illustrations'
 
 /** Every plant in the chosen home, due or not (moved from PlantShare's Plants screen). */
 export function PlantList({ adding, setAdding }: { adding: boolean; setAdding: (open: boolean) => void }) {
@@ -110,6 +111,7 @@ export function PlantList({ adding, setAdding }: { adding: boolean; setAdding: (
 
       {spacePlants.length === 0 ? (
         <div className="empty-state">
+          <HappyPlant />
           <p>{t.plants.list.emptyBody}</p>
           <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
             {t.plants.list.addFirst}

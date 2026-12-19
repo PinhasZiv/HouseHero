@@ -23,6 +23,7 @@ import { useHouseStreak } from '../state/useHouseStreak'
 import { DAY_CLOSED_KEY, dayPhase, shouldCelebrateDay } from '../lib/todayMoment'
 import { firstName } from '../lib/format'
 import { DayClosed } from './DayClosed'
+import { CleanHouse } from './Illustrations'
 
 /** How often to re-check whether a snooze has run out while the screen is open. */
 const SNOOZE_TICK_MS = 30_000
@@ -291,7 +292,8 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
   }, [remaining, handledToday, today])
 
   const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: timezone }).format(new Date()))
-  const greetingWord = t.today.greeting[dayPhase(hour)]
+  const phase = dayPhase(hour)
+  const greetingWord = t.today.greeting[phase]
   const greeting = profile?.display_name
     ? t.today.greetingNamed(greetingWord, firstName(profile.display_name, profile.email, language))
     : greetingWord
@@ -300,6 +302,7 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
   if (tasks.length === 0) {
     return (
       <div className="empty-state fade-in">
+        <CleanHouse />
         <h2>{t.today.emptyTitle}</h2>
         <p>{t.today.emptyBody}</p>
         <button type="button" className="btn btn-primary" onClick={onManageTasks}>
@@ -311,7 +314,7 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
 
   return (
     <div className="screen fade-in">
-      <header className="screen-header">
+      <header className={`screen-header today-hero phase-${phase}`}>
         <p className="today-greeting">{greeting}</p>
         <h1>{remaining > 0 ? t.today.titleActive : t.today.titleDone}</h1>
         <p className="screen-subtitle">

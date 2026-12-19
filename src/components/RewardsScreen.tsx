@@ -10,8 +10,9 @@ import { useApp } from '../state/AppState'
 import { useToast } from './Toast'
 import { PointsBar } from './PointsBar'
 import { ConfirmSheet } from './ConfirmSheet'
-import { GiftIcon, PencilIcon, PlusIcon } from './Icons'
+import { PencilIcon, PlusIcon } from './Icons'
 import type { Reward, RewardRedemption } from '../lib/types'
+import { Trophy } from './Illustrations'
 
 interface RewardDraft {
   title: string
@@ -348,7 +349,7 @@ export function RewardsScreen() {
         <p className="muted">{t.common.loading}</p>
       ) : rewards.length === 0 ? (
         <div className="empty-state">
-          <GiftIcon size={40} />
+          <Trophy />
           <p>{t.rewards.emptyBody}</p>
           <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
             {t.rewards.addFirst}
