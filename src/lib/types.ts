@@ -164,14 +164,19 @@ export interface TaskSnooze {
   snoozed_until: string
 }
 
+export type RewardKind = 'personal' | 'shared'
+
 export interface Reward {
   id: string
   space_id: string
   title: string
   description: string | null
+  /** For a shared reward, the weekly goal everyone fills together. */
   cost: number
   created_by: string
   created_at: string
+  /** Missing only before 0026. */
+  kind?: RewardKind
 }
 
 export type RedemptionStatus = 'pending' | 'approved' | 'rejected' | 'cancelled'
@@ -187,4 +192,9 @@ export interface RewardRedemption {
   status: RedemptionStatus
   requested_at: string
   decided_at: string | null
+  kind?: RewardKind
+  /** The week (its Sunday) a shared request draws on. */
+  week_start?: string | null
+  /** On an approved shared request: user id -> points they gave up. */
+  shares?: Record<string, number> | null
 }
