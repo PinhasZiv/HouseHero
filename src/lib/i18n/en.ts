@@ -25,6 +25,16 @@ export const en: Strings = {
     sectionsAria: 'Switch section',
   },
 
+  rooms: {
+    kitchen: 'Kitchen',
+    bathroom: 'Bathroom',
+    living: 'Living room',
+    bedroom: 'Bedroom',
+    laundry: 'Laundry',
+    outside: 'Outside',
+    general: 'General',
+  },
+
   common: {
     cancel: 'Cancel',
     save: 'Save',
@@ -224,6 +234,10 @@ export const en: Strings = {
   },
 
   taskForm: {
+    room: 'Where',
+    duration: 'About how long',
+    durationOption: (minutes: number) => (minutes >= 60 ? `${minutes / 60} h` : `${minutes} min`),
+    durationLabel: (minutes: number) => (minutes >= 60 && minutes % 60 === 0 ? `~${minutes / 60} h` : `~${minutes} min`),
     moreOptions: 'More options',
     titleNew: 'New task',
     titleEdit: 'Edit task',
@@ -289,6 +303,10 @@ export const en: Strings = {
   },
 
   tasks: {
+    searchPlaceholder: 'Search tasks',
+    searchAria: 'Search tasks',
+    roomFilterAria: 'Filter by room',
+    noMatches: 'No tasks match.',
     empty: 'No tasks in this space yet.',
     emptyBody: 'Add a task, give it points and a reminder time.',
     addFirst: 'Add the first task',

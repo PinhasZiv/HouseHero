@@ -1,4 +1,5 @@
 import { t } from './i18n'
+import type { Room } from './rooms'
 import { COLD_START_RETRY_DELAYS_MS, withRetry } from './retry'
 import { supabase } from './supabase'
 import type {
@@ -191,6 +192,8 @@ export interface NewTask {
    *  reopens itself the moment that date arrives - see saveTask() in
    *  TasksScreen.tsx for where this gets computed. */
   alreadyFinished?: boolean
+  room?: Room | null
+  durationMinutes?: number | null
 }
 
 function taskInsertPayload(task: NewTask) {
@@ -220,6 +223,8 @@ function taskInsertPayload(task: NewTask) {
     starts_at: isTimeLimited ? (task.startsAt ?? null) : null,
     expires_at: isTimeLimited ? (task.expiresAt ?? null) : null,
     reminder_policy: isTimeLimited ? (task.reminderPolicy ?? null) : null,
+    room: task.room ?? null,
+    duration_minutes: task.durationMinutes ?? null,
     ...(task.alreadyFinished ? { is_done: true } : {}),
   }
 }

@@ -52,6 +52,9 @@ export interface FakeTask {
   } | null
   cancelled_at: string | null
   expired_at: string | null
+  // Optional for the same reason as the skip fields: newer than most fixtures.
+  room?: string | null
+  duration_minutes?: number | null
 }
 
 export interface FakeReward {

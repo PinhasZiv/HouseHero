@@ -24,6 +24,8 @@ export function draftToNewTask(draft: TaskDraft, spaceId: string) {
     startsAt: draft.startsAt,
     expiresAt: draft.expiresAt,
     reminderPolicy: draft.reminderPolicy,
+    room: draft.room,
+    durationMinutes: draft.durationMinutes,
   }
 }
 

@@ -8,6 +8,8 @@ import { useCompletion } from '../state/useCompletion'
 import { useQuickCompletion } from '../state/useQuickCompletion'
 import { useSkip } from '../state/useSkip'
 import { draftToNewTask, useAddTask } from '../state/useAddTask'
+import { isFiltering, matchesFilter, NO_FILTER, SEARCH_FROM_TASKS, type TaskFilter } from '../lib/taskFilter'
+import { ROOMS } from '../lib/rooms'
 import { TaskCard, completedByLabel } from './TaskCard'
 import { TaskForm, type TaskDraft } from './TaskForm'
 import { TaskHistory } from './TaskHistory'
@@ -37,6 +39,7 @@ export function TasksScreen() {
   const [viewingHistory, setViewingHistory] = useState<Task | null>(null)
   const [ownerFilter, setOwnerFilter] = useState<OwnerFilter>('all')
   const [showOlderDone, setShowOlderDone] = useState(false)
+  const [filter, setFilter] = useState<TaskFilter>(NO_FILTER)
   const { quickComplete, pickFor, sheet: completionSheet } = useQuickCompletion()
 
   // A time-limited task's status turns on the clock, not just the calendar
@@ -117,12 +120,13 @@ export function TasksScreen() {
     const everyone: Task[] = []
     const others: Task[] = []
     for (const task of openTasks) {
+      if (!matchesFilter(task, filter)) continue
       if (!task.assigned_to) everyone.push(task)
       else if (task.assigned_to === session?.user.id) mine.push(task)
       else others.push(task)
     }
     return { mine, everyone, others }
-  }, [openTasks, session])
+  }, [openTasks, session, filter])
 
 
   if (!currentSpace) return null
@@ -245,6 +249,7 @@ export function TasksScreen() {
     (showOthers ? ownerGroups.others.length : 0)
 
   const completedVisible = completedTasks.filter((task) => {
+    if (!matchesFilter(task, filter)) return false
     if (ownerFilter === 'all') return true
     if (ownerFilter === 'mine') return task.assigned_to === session?.user.id
     if (ownerFilter === 'everyone') return !task.assigned_to
@@ -265,6 +270,10 @@ export function TasksScreen() {
   )
   const olderDone = completedVisible.filter((task) => !recentDone.includes(task))
 
+  // Only rooms some task here is actually in are worth a filter chip.
+  const roomsInUse = ROOMS.filter((id) => spaceTasks.some((task) => task.room === id))
+  const nothingMatches = isFiltering(filter) && visibleCount === 0 && completedVisible.length === 0
+
   return (
     <div className="screen fade-in">
       <header className="screen-header">
@@ -283,6 +292,33 @@ export function TasksScreen() {
         </div>
       ) : (
         <>
+          {spaceTasks.length >= SEARCH_FROM_TASKS && (
+            <div className="task-filter">
+              <input
+                type="search"
+                className="task-search"
+                value={filter.query}
+                onChange={(event) => setFilter({ ...filter, query: event.target.value })}
+                placeholder={t.tasks.searchPlaceholder}
+                aria-label={t.tasks.searchAria}
+              />
+              {roomsInUse.length > 1 && (
+                <div className="chip-row" role="group" aria-label={t.tasks.roomFilterAria}>
+                  {roomsInUse.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={filter.room === id}
+                      className={filter.room === id ? `filter-chip filter-chip-active task-room room-${id}` : `filter-chip task-room room-${id}`}
+                      onClick={() => setFilter({ ...filter, room: filter.room === id ? null : id })}
+                    >
+                      {t.rooms[id]}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           <div className="segmented owner-filter" role="tablist">
             <button
               type="button"
@@ -323,6 +359,8 @@ export function TasksScreen() {
               </button>
             )}
           </div>
+
+          {nothingMatches && <p className="muted task-filter-empty">{t.tasks.noMatches}</p>}
 
           {showMine && ownerGroups.mine.length > 0 && (
             <section className="task-group">
