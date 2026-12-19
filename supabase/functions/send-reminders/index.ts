@@ -11,7 +11,7 @@
 // the mercy of Android's battery optimiser.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4'
-import { addDays, classify, formatTimeIn, minutesOfDayIn, todayIn, type DueTask } from '../_shared/taskDue.ts'
+import { classify, formatTimeIn, minutesOfDayIn, todayIn, type DueTask } from '../_shared/taskDue.ts'
 import { loadConfig } from '../_shared/config.ts'
 import { composeReminder, composeTimeLimitedReminder, isLanguage, type Language } from '../_shared/messages.ts'
 import { isTaskPaused, isUserPaused, type Pause } from '../_shared/pauses.ts'
@@ -21,7 +21,6 @@ import {
   composeWeeklySummary,
   isSummaryTime,
   summarizeSpaceWeek,
-  weekStart,
   type SummaryCompletion,
 } from '../_shared/weeklySummary.ts'
 import {
