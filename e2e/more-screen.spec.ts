@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb, type FakeTask } from './support/mockSupabase'
+import { cardAction } from './support/cardAction'
 
 // More is a short list; each row opens its own screen, and back - the
 // on-screen button or the phone's own - returns to the list.
@@ -82,7 +83,7 @@ test.describe('the task form', () => {
   test('opens them when editing a task that uses them', async ({ page }) => {
     await seed(page, makeFakeDb({ tasks: [task({ description: 'גם במרפסת' })] }))
     await page.goto('/?tab=tasks')
-    await page.getByRole('button', { name: 'עריכת להשקות עציצים' }).click()
+    await cardAction(page.locator('.task-card', { hasText: 'להשקות עציצים' }), 'עריכת להשקות עציצים')
 
     await expect(page.locator('.more-options')).toHaveAttribute('open', '')
     await expect(page.locator('textarea')).toHaveValue('גם במרפסת')

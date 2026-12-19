@@ -7,6 +7,7 @@ import {
   seedSession,
   type FakeDb,
 } from './support/mockSupabase'
+import { cardAction } from './support/cardAction'
 import { openHome } from './support/nav'
 
 /** A date `offset` days from "today" as the app itself sees it - the fake
@@ -112,7 +113,7 @@ test.describe('task completion history', () => {
     await openHome(page, 'משימות')
     await page.locator('.completed-group summary').click()
     const tasksCard = page.locator('.task-card', { hasText: 'לשטוף כלים' })
-    await tasksCard.getByRole('button', { name: 'עריכת לשטוף כלים' }).click()
+    await cardAction(tasksCard, 'עריכת לשטוף כלים')
     await expect(page.locator('.sheet', { hasText: 'עריכת משימה' })).toBeVisible()
   })
 

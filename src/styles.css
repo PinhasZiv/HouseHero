@@ -1808,3 +1808,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 @media (prefers-reduced-motion: reduce) {
   .day-closed, .day-closed-card { animation: none; }
 }
+
+/* A task card's occasional actions, behind its "more" button. */
+.card-actions-list { display: flex; flex-direction: column; gap: 6px; }
+.card-actions-row { gap: 12px; justify-content: flex-start; }

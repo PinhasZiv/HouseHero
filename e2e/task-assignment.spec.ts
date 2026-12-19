@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb } from './support/mockSupabase'
+import { cardAction } from './support/cardAction'
 import { openHome } from './support/nav'
 
 async function seed(page: import('@playwright/test').Page, db: FakeDb) {
@@ -95,7 +96,7 @@ test.describe('task assignment notifications', () => {
     await page.goto('/')
     await openHome(page, 'משימות')
 
-    await page.locator('.task-card', { hasText: 'לשאוב אבק' }).getByRole('button', { name: 'עריכת לשאוב אבק' }).click()
+    await cardAction(page.locator('.task-card', { hasText: 'לשאוב אבק' }), 'עריכת לשאוב אבק')
     await page.getByLabel('שייכת ל').selectOption({ label: 'Dana Cohen' })
     await page.getByRole('button', { name: 'שמירה' }).click()
 
@@ -103,7 +104,7 @@ test.describe('task assignment notifications', () => {
     await expect.poll(() => db.assignmentNotifications).toHaveLength(1)
 
     // Re-opening and saving again with the same assignee must not re-notify.
-    await page.locator('.task-card', { hasText: 'לשאוב אבק' }).getByRole('button', { name: 'עריכת לשאוב אבק' }).click()
+    await cardAction(page.locator('.task-card', { hasText: 'לשאוב אבק' }), 'עריכת לשאוב אבק')
     await page.getByRole('button', { name: 'שמירה' }).click()
     await expect(page.locator('.sheet')).toHaveCount(0)
     expect(db.assignmentNotifications).toHaveLength(1)

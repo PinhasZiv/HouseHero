@@ -119,6 +119,8 @@ export const he = {
     snoozeAria: (name: string) => `השהיית התזכורת של ${name}`,
     // The words under each card action's icon - the aria labels above say
     // which task; these only say what the button does.
+    actionMore: 'עוד',
+    moreActionsAria: (name: string) => `פעולות נוספות: ${name}`,
     actionSnooze: 'השהיה',
     actionResume: 'החזרה',
     actionSkip: 'דילוג',

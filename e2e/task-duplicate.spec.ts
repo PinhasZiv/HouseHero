@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb } from './support/mockSupabase'
+import { cardAction } from './support/cardAction'
 import { openHome } from './support/nav'
 
 // Duplicating works for every task type from the edit form - the shortcut for
@@ -77,10 +78,7 @@ test.describe('duplicating a task', () => {
     await seed(page, db)
     await page.goto('/')
     await openHome(page, 'משימות')
-    await page
-      .locator('.task-card', { hasText: 'טיפות אוזניים בוקר' })
-      .getByRole('button', { name: 'עריכת טיפות אוזניים בוקר' })
-      .click()
+    await cardAction(page.locator('.task-card', { hasText: 'טיפות אוזניים בוקר' }), 'עריכת טיפות אוזניים בוקר')
 
     await page.getByRole('button', { name: 'שכפול המשימה' }).click()
 
@@ -140,10 +138,7 @@ test.describe('duplicating a task', () => {
     await page.goto('/')
     await openHome(page, 'משימות')
     await page.locator('.completed-group summary').click()
-    await page
-      .locator('.completed-group .task-card', { hasText: 'להחליף פילטר במזגן' })
-      .getByRole('button', { name: 'עריכת להחליף פילטר במזגן' })
-      .click()
+    await cardAction(page.locator('.completed-group .task-card', { hasText: 'להחליף פילטר במזגן' }), 'עריכת להחליף פילטר במזגן')
 
     await page.getByRole('button', { name: 'שכפול המשימה' }).click()
     await expect(page.getByRole('heading', { name: 'משימה חדשה' })).toBeVisible()
