@@ -5,7 +5,8 @@ import { formatDate, relativeDay } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import { minutesOf } from '../lib/nextUp'
 import { useDialog } from '../lib/useDialog'
-import { buildWeek, isHeavy, type BoardDay } from '../lib/weekBoard'
+import { buildWeek, DAY_CAP_MINUTES, isHeavy, type BoardDay } from '../lib/weekBoard'
+import { rebalance, type Move } from '../lib/planner'
 import { compareBySchedule } from '../lib/taskDue'
 import type { Task } from '../lib/types'
 import { useApp } from '../state/AppState'
@@ -39,17 +40,32 @@ export function WeekScreen() {
   const [dragged, setDragged] = useState<string | null>(null)
   const showOthers = readShowOthers()
 
+  const visible = useMemo(
+    () => tasks.filter((task) => !isPaused(task) && (showOthers || !task.assigned_to || task.assigned_to === selfId)),
+    [tasks, isPaused, showOthers, selfId],
+  )
   const week = useMemo(() => {
-    const visible = tasks.filter(
-      (task) => !isPaused(task) && (showOthers || !task.assigned_to || task.assigned_to === selfId),
-    )
     // Inside a day: what was due first comes first, then by name.
     return buildWeek(visible, today, timezone, minutesOf).map((day) => ({
       ...day,
       items: [...day.items].sort((a, b) => compareBySchedule(a.task, b.task) || a.task.title.localeCompare(b.task.title)),
     }))
-  }, [tasks, today, timezone, isPaused, showOthers, selfId])
+  }, [visible, today, timezone])
   const peopleCount = Math.max(1, people.size)
+  const anyHeavy = week.some((day) => isHeavy(day.minutes, peopleCount))
+  const [proposal, setProposal] = useState<Move[] | null>(null)
+
+  function proposeSpread() {
+    setProposal(rebalance(visible, today, timezone, DAY_CAP_MINUTES * peopleCount, minutesOf))
+  }
+
+  async function applySpread(moves: Move[]) {
+    for (const step of moves) {
+      patchTask(await api.rescheduleOccurrence(step.taskId, step.to, today))
+    }
+    setProposal(null)
+    toast.show(t.week.spreadDone(moves.length))
+  }
 
   async function move(task: Task, date: string) {
     if (date === task.due_date) return
@@ -68,6 +84,11 @@ export function WeekScreen() {
       <header className="screen-header">
         <h1>{t.week.title}</h1>
         <p className="screen-subtitle">{t.week.subtitle}</p>
+        {anyHeavy && (
+          <button type="button" className="btn btn-primary btn-small week-spread" onClick={proposeSpread}>
+            {t.week.spread}
+          </button>
+        )}
       </header>
 
       <div className="week-board">
@@ -135,6 +156,16 @@ export function WeekScreen() {
         })}
       </div>
 
+      {proposal && (
+        <SpreadSheet
+          moves={proposal}
+          titleOf={(id) => tasks.find((task) => task.id === id)?.title ?? ''}
+          label={dayLabel}
+          onConfirm={() => applySpread(proposal)}
+          onCancel={() => setProposal(null)}
+        />
+      )}
+
       {moving && (
         <MoveSheet
           task={moving}
@@ -199,6 +230,74 @@ function MoveSheet({
           <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={busy}>
             {t.common.cancel}
           </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** "Spread it out": the moves the planner suggests, each from day to day,
+ *  and nothing changes until "Confirm". */
+function SpreadSheet({
+  moves,
+  titleOf,
+  label,
+  onConfirm,
+  onCancel,
+}: {
+  moves: Move[]
+  titleOf: (taskId: string) => string
+  label: (date: string) => string
+  onConfirm: () => Promise<void>
+  onCancel: () => void
+}) {
+  const { t } = useI18n()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const { titleId, dialogProps } = useDialog<HTMLDivElement>(() => {
+    if (!busy) onCancel()
+  })
+
+  async function confirm() {
+    setBusy(true)
+    setError(null)
+    try {
+      await onConfirm()
+    } catch (cause) {
+      setError(errorMessage(cause))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="sheet-backdrop" onClick={busy ? undefined : onCancel} role="presentation">
+      <div className="sheet" {...dialogProps} onClick={(event) => event.stopPropagation()}>
+        <h2 id={titleId}>{t.week.spreadTitle}</h2>
+        {moves.length === 0 ? (
+          <p className="screen-subtitle">{t.week.spreadNone}</p>
+        ) : (
+          <>
+            <p className="screen-subtitle">{t.week.spreadBody}</p>
+            <ul className="spread-list">
+              {moves.map((step) => (
+                <li key={step.taskId} className="spread-row">
+                  <span className="spread-name">{titleOf(step.taskId)}</span>
+                  <span className="muted">{t.week.spreadMove(label(step.from), label(step.to))}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {error && <p className="error-text">{error}</p>}
+        <div className="sheet-actions">
+          <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={busy}>
+            {moves.length === 0 ? t.common.close : t.common.cancel}
+          </button>
+          {moves.length > 0 && (
+            <button type="button" className="btn btn-primary" onClick={() => void confirm()} disabled={busy}>
+              {busy ? t.common.saving : t.week.spreadConfirm(moves.length)}
+            </button>
+          )}
         </div>
       </div>
     </div>

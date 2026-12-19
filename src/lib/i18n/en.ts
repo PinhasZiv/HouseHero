@@ -235,6 +235,7 @@ export const en: Strings = {
   },
 
   taskForm: {
+    lighterDay: (day: string) => `Start on a lighter day: ${day}`,
     cadence: 'How often',
     cadenceOption: { once: 'Once', daily: 'Every day', weekly: 'Every week', biweekly: 'Every 2 weeks', monthly: 'Every month', custom: 'Custom' },
     templates: 'Ideas',
@@ -307,6 +308,13 @@ export const en: Strings = {
   },
 
   week: {
+    spread: 'Spread the load',
+    spreadTitle: 'A lighter week',
+    spreadBody: 'Each task moves only a few days, within its own rhythm. Nothing changes until you confirm.',
+    spreadNone: "I couldn't find a move that eases the busy day without loading another. Late tasks, set-weekday tasks and one-time tasks don't move.",
+    spreadMove: (from: string, to: string) => `${from} → ${to}`,
+    spreadConfirm: (n: number) => (n === 1 ? 'Confirm, move 1 task' : `Confirm, move ${n} tasks`),
+    spreadDone: (n: number) => (n === 1 ? '1 task moved.' : `${n} tasks moved.`),
     title: 'This week',
     subtitle: "What's waiting each day, by each task's rhythm.",
     dayAria: (day: string, n: number) => `${day}: ${n === 0 ? 'no tasks' : n === 1 ? '1 task' : `${n} tasks`}`,
