@@ -394,6 +394,8 @@ test.describe('the water meter', () => {
     const basil = page.getByRole('meter', { name: /בזיליקום/ })
     await expect(basil).toHaveAttribute('aria-valuenow', '0')
     await page.locator('.plant-card', { hasText: 'בזיליקום' }).getByRole('button', { name: /סימון בזיליקום כמושקה/ }).click()
+    // Watered tonight, it moves into the folded "done" group.
+    await page.locator('.completed-group summary').click()
     await expect(basil).toHaveAttribute('aria-valuenow', '100')
 
     await showAll(page)
