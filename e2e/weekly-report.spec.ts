@@ -87,7 +87,7 @@ test('moves between weeks, and back returns to the stats', async ({ page }) => {
 
   // The report's row stands apart from the range toggle below it.
   const row = await page.locator('.report-entry').boundingBox()
-  const toggle = await page.locator('.segmented').boundingBox()
+  const toggle = await page.getByRole('tablist', { name: 'טווח התקופה' }).boundingBox()
   expect(toggle!.y - (row!.y + row!.height)).toBeGreaterThanOrEqual(12)
 
   await page.getByRole('button', { name: /הדוח השבועי/ }).click()
