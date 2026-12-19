@@ -1073,6 +1073,11 @@ button { font: inherit; cursor: pointer; }
 .balance-seg-2 { background: var(--text-muted); }
 .balance-seg-3 { background: var(--accent-bright); }
 
+/* A plant's water: full after watering, empty on the day it is due. */
+.water-meter { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; margin: 6px 0 4px; }
+.water-meter-fill { height: 100%; background: var(--sage); border-radius: 3px; transition: width var(--motion-slide) var(--ease-out); }
+.water-meter-low .water-meter-fill { background: var(--accent); }
+
 /* One task's own rhythm, under its details. */
 .cadence-summary { margin: 0 0 6px; }
 

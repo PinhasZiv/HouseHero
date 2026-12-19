@@ -696,6 +696,7 @@ export const en: Strings = {
     },
     plant: {
       countdown: (n: number) => (n === 1 ? 'Tomorrow' : `In ${days(n, 'en')}`),
+      waterLevelAria: (name: string, percent: number) => `${name}: water ${percent}%`,
       waterAria: (name: string) => `Mark ${name} as watered`,
       badgeLate: (n: number) => `${days(n, 'en')} late`,
       badgeDue: 'tonight',

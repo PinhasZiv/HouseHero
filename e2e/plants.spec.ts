@@ -380,3 +380,23 @@ test.describe('English', () => {
     await expect(page.getByRole('tab', { name: 'All plants' })).toBeVisible()
   })
 })
+
+test.describe('the water meter', () => {
+  test('empties toward the due day and fills up when the plant is watered', async ({ page }) => {
+    const db = makeFakeDb({
+      plants: [
+        plant('basil', 'בזיליקום', { period_days: 4, next_due_date: appToday(), last_watered_date: shift(-4) }),
+        plant('fern', 'שרך', { period_days: 4, next_due_date: shift(2), last_watered_date: shift(-2) }),
+      ],
+    })
+    await open(page, db)
+
+    const basil = page.getByRole('meter', { name: /בזיליקום/ })
+    await expect(basil).toHaveAttribute('aria-valuenow', '0')
+    await page.locator('.plant-card', { hasText: 'בזיליקום' }).getByRole('button', { name: /סימון בזיליקום כמושקה/ }).click()
+    await expect(basil).toHaveAttribute('aria-valuenow', '100')
+
+    await showAll(page)
+    await expect(page.getByRole('meter', { name: /שרך/ })).toHaveAttribute('aria-valuenow', '50')
+  })
+})

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { classify, daysBetween } from '../../lib/plants/due'
 import type { Plant } from '../../lib/plants/types'
+import { waterLevel } from '../../lib/plants/waterLevel'
 import { formatSnoozeUntil, personLabel, relativeDay, type PersonLabel } from '../../lib/format'
 import { useI18n, type Language } from '../../lib/i18n'
 import { CheckIcon, ClockIcon, PencilIcon, UndoIcon } from '../Icons'
@@ -47,6 +48,7 @@ export function PlantCard({
   const { t, language } = useI18n()
   const [busy, setBusy] = useState(false)
   const info = classify(plant, today)
+  const level = Math.round(waterLevel(plant, today) * 100)
 
   async function run(action?: () => Promise<void>) {
     if (!action || busy) return
@@ -87,6 +89,17 @@ export function PlantCard({
           <h3 className="plant-name">{plant.name}</h3>
           {info.status === 'late' && <span className="badge badge-late">{t.plants.plant.badgeLate(info.daysLate)}</span>}
           {info.status === 'due' && !hideDueBadge && <span className="badge badge-due">{t.plants.plant.badgeDue}</span>}
+        </div>
+
+        <div
+          className={`water-meter ${level <= 25 ? 'water-meter-low' : ''}`}
+          role="meter"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={level}
+          aria-label={t.plants.plant.waterLevelAria(plant.name, level)}
+        >
+          <div className="water-meter-fill" style={{ width: `${level}%` }} />
         </div>
 
         <p className="plant-meta">
