@@ -120,7 +120,7 @@ export async function fetchPlantHistory(plantId: string, limit = 100): Promise<P
 }
 
 /**
- * "Checked, the soil is still moist": puts a due plant off by two days
+ * "Checked, the soil is still moist": puts a due plant off by one day
  * without logging a watering, and returns the plant as it is now.
  */
 export async function markStillMoist(plantId: string, today: string): Promise<Plant> {

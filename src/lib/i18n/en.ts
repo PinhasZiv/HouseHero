@@ -699,7 +699,7 @@ export const en: Strings = {
       waterLevelAria: (name: string, percent: number) => `${name}: water ${percent}%`,
       stillMoist: 'Still moist',
       stillMoistAria: (name: string) => `Checked ${name}, the soil is still moist`,
-      stillMoistDone: (name: string) => `${name} will wait two more days`,
+      stillMoistDone: (name: string) => `${name} will wait one more day`,
       suggestPeriod: (name: string, current: number, suggested: number) =>
         `${name} seems to need water every ${days(suggested, 'en')}, not every ${days(current, 'en')}.`,
       applyPeriod: (n: number) => `Change to every ${days(n, 'en')}`,

@@ -705,7 +705,7 @@ export const he = {
       waterLevelAria: (name: string, percent: number) => `${name}: ${percent}% מים`,
       stillMoist: 'עוד לחה',
       stillMoistAria: (name: string) => `בדקתי את ${name}, האדמה עוד לחה`,
-      stillMoistDone: (name: string) => `${name} יחכה עוד יומיים`,
+      stillMoistDone: (name: string) => `${name} יחכה עוד יום`,
       suggestPeriod: (name: string, current: number, suggested: number) =>
         `נראה ש${name} צריך מים כל ${days(suggested, 'he')} ולא כל ${days(current, 'he')}.`,
       applyPeriod: (n: number) => `לשנות לכל ${days(n, 'he')}`,

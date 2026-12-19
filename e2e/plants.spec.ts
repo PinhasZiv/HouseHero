@@ -404,13 +404,13 @@ test.describe('the water meter', () => {
 })
 
 test.describe('"the soil is still moist"', () => {
-  test('puts a due plant off two days without watering it, and can be undone', async ({ page }) => {
+  test('puts a due plant off one day without watering it, and can be undone', async ({ page }) => {
     const db = makeFakeDb({ plants: [plant('basil', 'בזיליקום', { period_days: 3, next_due_date: appToday(), last_watered_date: shift(-3) })] })
     await open(page, db)
 
     await page.getByRole('button', { name: 'בדקתי את בזיליקום, האדמה עוד לחה' }).click()
-    await expect(page.locator('.toast')).toContainText('בזיליקום יחכה עוד יומיים')
-    expect(db.plants![0].next_due_date).toBe(shift(2))
+    await expect(page.locator('.toast')).toContainText('בזיליקום יחכה עוד יום')
+    expect(db.plants![0].next_due_date).toBe(shift(1))
     expect(db.plants![0].last_watered_date).toBe(shift(-3))
     expect(db.plantWaterings ?? []).toHaveLength(0)
     expect(db.plantChecks).toHaveLength(1)

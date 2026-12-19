@@ -612,7 +612,7 @@ export async function installSupabaseMock(page: Page, db: FakeDb): Promise<void>
       }
 
       if (fn === 'mark_plant_still_moist') {
-        // mark_plant_still_moist() - see 0025_plant_checks.sql: two more days
+        // mark_plant_still_moist() - see 0025_plant_checks.sql: one more day
         // from today, for a plant due or late, with no watering logged.
         const plant = (db.plants ?? []).find((p) => p.id === body.p_plant)
         if (!plant) return json(route, { message: 'no_such_plant' }, 400)
@@ -629,7 +629,7 @@ export async function installSupabaseMock(page: Page, db: FakeDb): Promise<void>
             created_at: new Date().toISOString(),
           },
         ]
-        plant.next_due_date = addDaysIso(today, 2)
+        plant.next_due_date = addDaysIso(today, 1)
         return json(route, wantsSingle ? plant : [plant])
       }
 

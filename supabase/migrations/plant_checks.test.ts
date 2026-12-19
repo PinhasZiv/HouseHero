@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 // 0025 adds "the soil is still moist". These checks hold it to its promise:
 // one new table, nothing existing touched, rows only through the functions,
-// a two-day delay that logs no watering, and an undo that is the checker's
+// a one-day delay that logs no watering, and an undo that is the checker's
 // own and only while nothing happened since.
 
 const sql = readFileSync(join(import.meta.dirname ?? __dirname, '0025_plant_checks.sql'), 'utf8')
@@ -28,9 +28,9 @@ describe('0025_plant_checks.sql', () => {
     expect(code).toMatch(/revoke all on public\.plant_checks from anon/)
   })
 
-  it('puts a due plant off by two days from today, and logs no watering', () => {
+  it('puts a due plant off by one day from today, and logs no watering', () => {
     const mark = functions.find((f) => f.includes('insert into public.plant_checks'))!
-    expect(code).toMatch(/select 2::smallint/)
+    expect(code).toMatch(/select 1::smallint/)
     expect(mark).toMatch(/set next_due_date = p_today \+ public\.plant_check_delay_days\(\)/)
     expect(mark).toMatch(/if target\.next_due_date > p_today then\s+raise exception 'not_due'/)
     expect(mark).toMatch(/p_today < current_date - 1 or p_today > current_date \+ 1/)

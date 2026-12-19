@@ -1,5 +1,5 @@
 -- "בדקתי, האדמה עוד לחה" (stage 7b): checking a plant and finding the soil
--- still moist puts it off by two days without logging a watering.
+-- still moist puts it off by one day without logging a watering.
 --
 -- This adds one table and two functions, and changes no existing row.
 --
@@ -29,9 +29,9 @@ revoke insert, update, delete on public.plant_checks from authenticated;
 
 -- How long "still moist" puts a plant off.
 create or replace function public.plant_check_delay_days()
-returns smallint language sql immutable as $$ select 2::smallint $$;
+returns smallint language sql immutable as $$ select 1::smallint $$;
 
--- Puts a plant off by two days from today. Only a plant that is due or late
+-- Puts a plant off by one day from today. Only a plant that is due or late
 -- (nothing to check on a plant not yet due), only by a member, and p_today
 -- must be within a day of the server's date.
 create or replace function public.mark_plant_still_moist(p_plant uuid, p_today date)
