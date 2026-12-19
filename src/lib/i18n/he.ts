@@ -703,6 +703,13 @@ export const he = {
       countdown: (n: number) => (n === 1 ? 'מחר' : `עוד ${days(n, 'he')}`),
       waterAria: (name: string) => `סימון ${name} כמושקה`,
       waterLevelAria: (name: string, percent: number) => `${name}: ${percent}% מים`,
+      stillMoist: 'עוד לחה',
+      stillMoistAria: (name: string) => `בדקתי את ${name}, האדמה עוד לחה`,
+      stillMoistDone: (name: string) => `${name} יחכה עוד יומיים`,
+      suggestPeriod: (name: string, current: number, suggested: number) =>
+        `נראה ש${name} צריך מים כל ${days(suggested, 'he')} ולא כל ${days(current, 'he')}.`,
+      applyPeriod: (n: number) => `לשנות לכל ${days(n, 'he')}`,
+      periodChanged: (name: string, n: number) => `${name} יקבל מים מעכשיו כל ${days(n, 'he')}`,
       badgeLate: (n: number) => `איחור של ${days(n, 'he')}`,
       badgeDue: 'הערב',
       wateredBy: (who: string) => `הושקה על ידי ${who}`,

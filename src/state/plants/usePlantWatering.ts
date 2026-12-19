@@ -56,5 +56,28 @@ export function usePlantWatering() {
     }
   }
 
-  return { water, unwater }
+  /** "Checked, the soil is still moist": two more days, no watering logged. */
+  async function stillMoist(plant: Plant) {
+    try {
+      patchPlant(await plantApi.markStillMoist(plant.id, today))
+      toast.show(t.plants.plant.stillMoistDone(plant.name), {
+        action: {
+          label: t.common.undo,
+          run: async () => {
+            try {
+              patchPlant(await plantApi.undoStillMoist(plant.id))
+            } catch (cause) {
+              toast.showError(cause)
+              void reload()
+            }
+          },
+        },
+      })
+    } catch (cause) {
+      toast.showError(cause)
+      void reload()
+    }
+  }
+
+  return { water, unwater, stillMoist }
 }

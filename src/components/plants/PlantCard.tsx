@@ -4,7 +4,7 @@ import type { Plant } from '../../lib/plants/types'
 import { waterLevel } from '../../lib/plants/waterLevel'
 import { formatSnoozeUntil, personLabel, relativeDay, type PersonLabel } from '../../lib/format'
 import { useI18n, type Language } from '../../lib/i18n'
-import { CheckIcon, ClockIcon, PencilIcon, UndoIcon } from '../Icons'
+import { CheckIcon, ClockIcon, DropIcon, PencilIcon, UndoIcon } from '../Icons'
 
 interface PlantCardProps {
   plant: Plant
@@ -25,6 +25,8 @@ interface PlantCardProps {
   snoozedUntil?: string
   onSnooze?: () => void
   onCancelSnooze?: () => Promise<void>
+  /** "Checked, the soil is still moist" - offered on a plant due or late. */
+  onStillMoist?: () => Promise<void>
 }
 
 /**
@@ -44,6 +46,7 @@ export function PlantCard({
   snoozedUntil,
   onSnooze,
   onCancelSnooze,
+  onStillMoist,
 }: PlantCardProps) {
   const { t, language } = useI18n()
   const [busy, setBusy] = useState(false)
@@ -121,6 +124,19 @@ export function PlantCard({
           ) : null}
         </p>
       </button>
+
+      {onStillMoist && (info.status === 'due' || info.status === 'late') && !snoozedUntil && (
+        <button
+          type="button"
+          className="water-button water-button-muted"
+          onClick={() => void run(onStillMoist)}
+          disabled={busy}
+          aria-label={t.plants.plant.stillMoistAria(plant.name)}
+        >
+          <DropIcon size={20} />
+          <span>{t.plants.plant.stillMoist}</span>
+        </button>
+      )}
 
       {onSnooze && (
         <button

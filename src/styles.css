@@ -1078,6 +1078,8 @@ button { font: inherit; cursor: pointer; }
 .water-meter-fill { height: 100%; background: var(--sage); border-radius: 3px; transition: width var(--motion-slide) var(--ease-out); }
 .water-meter-low .water-meter-fill { background: var(--accent); }
 
+.plant-suggestion { margin: -4px 0 12px; padding: 10px 14px; border-block-end: 0; background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); }
+
 /* One task's own rhythm, under its details. */
 .cadence-summary { margin: 0 0 6px; }
 

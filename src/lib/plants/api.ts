@@ -118,3 +118,34 @@ export async function fetchPlantHistory(plantId: string, limit = 100): Promise<P
   if (error) throw error
   return (data ?? []) as PlantHistoryEntry[]
 }
+
+/**
+ * "Checked, the soil is still moist": puts a due plant off by two days
+ * without logging a watering, and returns the plant as it is now.
+ */
+export async function markStillMoist(plantId: string, today: string): Promise<Plant> {
+  const { data, error } = await supabase.rpc('mark_plant_still_moist', { p_plant: plantId, p_today: today }).single()
+  if (error) throw error
+  return data as Plant
+}
+
+/** Undoes this person's own latest "still moist" on a plant. */
+export async function undoStillMoist(plantId: string): Promise<Plant> {
+  const { data, error } = await supabase.rpc('undo_plant_check', { p_plant: plantId }).single()
+  if (error) throw error
+  return data as Plant
+}
+
+/** Every "still moist" in a home, newest first - for the period suggestion. */
+export async function fetchSpaceChecks(
+  spaceId: string,
+): Promise<{ plant_id: string; checked_on: string; prev_next_due_date: string }[]> {
+  const { data, error } = await supabase
+    .from('plant_checks')
+    .select('plant_id, checked_on, prev_next_due_date')
+    .eq('space_id', spaceId)
+    .order('created_at', { ascending: false })
+    .limit(1000)
+  if (error) throw error
+  return data ?? []
+}

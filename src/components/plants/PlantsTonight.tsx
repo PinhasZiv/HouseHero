@@ -27,7 +27,7 @@ export function PlantsTonight({ onManagePlants }: { onManagePlants: () => void }
   const { spaces, people, today, session } = useApp()
   const { plants, snoozes } = usePlants()
   const { t, language } = useI18n()
-  const { water, unwater } = usePlantWatering()
+  const { water, unwater, stillMoist } = usePlantWatering()
   const { snooze, cancelSnooze } = usePlantSnooze()
   const pastStreak = usePlantStreak()
   const selfId = session?.user.id ?? null
@@ -127,6 +127,7 @@ export function PlantsTonight({ onManagePlants }: { onManagePlants: () => void }
               key={plant.id}
               {...cardProps(plant)}
               onWater={() => water(plant)}
+              onStillMoist={() => stillMoist(plant)}
               onSnooze={() => setSheetTargets([plant])}
             />
           ))}
@@ -142,6 +143,7 @@ export function PlantsTonight({ onManagePlants }: { onManagePlants: () => void }
               {...cardProps(plant)}
               hideDueBadge
               onWater={() => water(plant)}
+              onStillMoist={() => stillMoist(plant)}
               onSnooze={() => setSheetTargets([plant])}
             />
           ))}
