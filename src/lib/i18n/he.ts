@@ -445,6 +445,16 @@ export const he = {
     sectionTrends: 'מגמות',
 
     byPerson: 'לפי מי שביצע',
+    balanceTitle: 'מאזן הבית השבוע',
+    balanceTogether: (time: string, people: number) => (people > 1 ? `השבוע עבדתם יחד ${time}` : `השבוע עבדת ${time}`),
+    balanceMinutes: (minutes: number) => {
+      const h = Math.floor(minutes / 60)
+      const m = minutes % 60
+      const hours = h === 1 ? 'שעה' : h === 2 ? 'שעתיים' : `${h} שעות`
+      if (h === 0) return m === 1 ? 'דקה' : `${m} דקות`
+      return m === 0 ? hours : `${hours} ו-${m} דקות`
+    },
+    balanceNote: 'לפי הערכת הזמן של כל משימה. משימה בלי הערכה נחשבת 15 דקות.',
     completionsCount: (n: number) => (n === 1 ? 'משימה אחת הושלמה' : `${tasksWord(n, 'he')} הושלמו`),
     topTask: 'המשימה שהושלמה הכי הרבה',
     noData: 'עוד אין מספיק נתונים להצגה.',

@@ -440,6 +440,15 @@ export const en: Strings = {
     sectionTrends: 'Trends',
 
     byPerson: 'By person',
+    balanceTitle: 'This week at home',
+    balanceTogether: (time: string, people: number) => (people > 1 ? `This week you worked ${time} together` : `This week you worked ${time}`),
+    balanceMinutes: (minutes: number) => {
+      const h = Math.floor(minutes / 60)
+      const m = minutes % 60
+      if (h === 0) return `${m} min`
+      return m === 0 ? `${h} h` : `${h} h ${m} min`
+    },
+    balanceNote: "From each task's time estimate. A task with no estimate counts as 15 minutes.",
     completionsCount: (n: number) => `${tasksWord(n, 'en')} completed`,
     topTask: 'Most completed task',
     noData: 'Not enough data to show yet.',

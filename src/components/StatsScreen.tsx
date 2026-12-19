@@ -31,6 +31,7 @@ import { useApp } from '../state/AppState'
 import { useToast } from './Toast'
 import { ChartIcon, StarIcon } from './Icons'
 import type { StatsCompletion } from '../lib/api'
+import { weekStartOf, weeklyMinutesByPerson } from '../lib/balance'
 import { lastReportableWeek, WeeklyReport } from './WeeklyReport'
 import { CadenceSuggestionItem, DISMISS_DAYS, readDismissed, writeDismissed } from './CadenceSuggestionItem'
 
@@ -285,6 +286,14 @@ export function StatsScreen() {
 
   // Interval changes worth offering - always over the last 60 days, whatever
   // the range toggle says, so one quiet month cannot hide or invent a trend.
+  // Minutes of work this week, per person - by time, not points, so it reads
+  // as what the house did together rather than a scoreboard.
+  const balance = useMemo(() => {
+    const durations = new Map(tasks.map((task) => [task.id, task.duration_minutes]))
+    const { total, byPerson } = weeklyMinutesByPerson(completions ?? [], (id) => durations.get(id), weekStartOf(today), today)
+    return { total, people: [...byPerson.entries()].filter(([, minutes]) => minutes > 0).sort((a, b) => b[1] - a[1]) }
+  }, [completions, tasks, today])
+
   const suggestions = useMemo(() => {
     const { byTask } = summarizeCadence(
       spaceTasks,
@@ -411,6 +420,34 @@ export function StatsScreen() {
       ) : (
         <>
           <h2 className="stats-section-title">{t.stats.sectionActivity}</h2>
+
+          {balance.total > 0 && (
+            <section className="card house-balance" aria-label={t.stats.balanceTitle}>
+              <h3>{t.stats.balanceTitle}</h3>
+              <p className="house-balance-total">{t.stats.balanceTogether(t.stats.balanceMinutes(balance.total), balance.people.length)}</p>
+              {balance.people.length > 1 && (
+                <div className="balance-bar" aria-hidden="true">
+                  {balance.people.map(([userId, minutes], index) => (
+                    <div
+                      key={userId}
+                      className={`balance-seg balance-seg-${index % 4}`}
+                      style={{ width: `${(minutes / balance.total) * 100}%` }}
+                    />
+                  ))}
+                </div>
+              )}
+              <ul className="balance-legend">
+                {balance.people.map(([userId, minutes], index) => (
+                  <li key={userId}>
+                    <span className={`balance-dot balance-seg-${index % 4}`} aria-hidden="true" />
+                    <span>{personName(userId)}</span>
+                    <span className="muted">{t.stats.balanceMinutes(minutes)}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="muted small">{t.stats.balanceNote}</p>
+            </section>
+          )}
 
           <section className="card">
             <h3>{t.stats.byPerson}</h3>
