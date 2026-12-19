@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { classify, compareByCompletion, compareBySchedule, todayIn, withPause } from '../lib/taskDue'
+import { addDays, classify, compareByCompletion, compareBySchedule, minutesOfDayIn, todayIn, withPause } from '../lib/taskDue'
 import { activeSnooze } from '../lib/snoozeStatus'
 import { personalPause, spacePause, type Pause } from '../lib/pauses'
 import { useApp } from '../state/AppState'
@@ -24,6 +24,7 @@ import { DAY_CLOSED_KEY, dayPhase, shouldCelebrateDay } from '../lib/todayMoment
 import { firstName } from '../lib/format'
 import { DayClosed } from './DayClosed'
 import { CleanHouse } from './Illustrations'
+import { MINUTE_BUDGETS, minutesOf, pickForMinutes, pickNext, totalMinutes, urgencyScore, type Candidate, type Tier } from '../lib/nextUp'
 
 /** How often to re-check whether a snooze has run out while the screen is open. */
 const SNOOZE_TICK_MS = 30_000
@@ -80,6 +81,7 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
     return () => window.clearInterval(interval)
   }, [])
 
+  const [budget, setBudget] = useState<number | null>(null)
   const [showOthers, setShowOthers] = useState(readShowOthers)
   function toggleShowOthers() {
     const next = !showOthers
@@ -171,6 +173,40 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
     return { active, late, due, done, startingToday, snoozed, paused, hiddenOthers, skippedCount, mineWaiting }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tasks, today, snoozes, tick, timezone, showOthers, selfId, isPaused, markedToday])
+
+  // Everything open, scored for "what's next" and "I have X minutes": late
+  // and today's from the lists above, and - for the minutes only - what
+  // comes due in the next two days, which done now counts as early.
+  const candidates = useMemo(() => {
+    const nowMinutes = minutesOfDayIn(timezone)
+    const toCandidate = (task: Task, tier: Tier): Candidate => ({
+      task,
+      tier,
+      score: urgencyScore({
+        daysLate: classify(task, today).daysLate,
+        intervalDays: task.task_type === 'recurring' && task.recurrence_mode === 'interval' ? task.interval_days : null,
+        assignedToMe: !!selfId && task.assigned_to === selfId,
+        reminderPassed: due(task) && nowMinutes >= task.reminder_hour * 60 + task.reminder_minute,
+        minutes: minutesOf(task),
+      }),
+    })
+    const due = (task: Task) => task.due_date <= today
+    const soonUntil = addDays(today, 2)
+    const soon = tasks.filter((task) => {
+      if (task.is_done || task.task_type === 'time_limited' || isPaused(task)) return false
+      if (!showOthers && task.assigned_to && task.assigned_to !== selfId) return false
+      const status = classify(task, today).status
+      return status === 'upcoming' && task.due_date > today && task.due_date <= soonUntil
+    })
+    return [
+      ...groups.late.map((task) => toCandidate(task, 'late')),
+      ...[...groups.active, ...groups.due].map((task) => toCandidate(task, 'today')),
+      ...soon.map((task) => toCandidate(task, 'soon')),
+    ]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groups, tasks, today, timezone, selfId, showOthers, isPaused, tick])
+  const next = pickNext(candidates)
+  const picked = budget === null ? [] : pickForMinutes(candidates, budget)
 
   // The Snooze action on a notification opens here with ?snooze=1: there is
   // no single task to point at (the notification can cover several), so it
@@ -297,7 +333,7 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
   const greeting = profile?.display_name
     ? t.today.greetingNamed(greetingWord, firstName(profile.display_name, profile.email, language))
     : greetingWord
-  const mostUrgent = groups.late[0] ?? groups.active[0] ?? groups.due[0] ?? null
+  const mostUrgent = next?.task ?? null
 
   if (tasks.length === 0) {
     return (
@@ -336,6 +372,54 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
 
       {totalToday > 0 && <TodayProgress handled={handledToday} total={totalToday} streak={streak} />}
 
+      {candidates.length > 0 && (
+        <section className="minutes-picker" aria-label={t.today.minutesAria}>
+          <div className="chip-row" role="group" aria-label={t.today.minutesAria}>
+            <span className="minutes-label">{t.today.minutesLabel}</span>
+            {MINUTE_BUDGETS.map((minutes) => (
+              <button
+                key={minutes}
+                type="button"
+                aria-pressed={budget === minutes}
+                className={budget === minutes ? 'filter-chip filter-chip-active' : 'filter-chip'}
+                onClick={() => setBudget(budget === minutes ? null : minutes)}
+              >
+                {t.today.minutesOption(minutes)}
+              </button>
+            ))}
+          </div>
+          {budget !== null &&
+            (picked.length === 0 ? (
+              <p className="muted minutes-empty">{t.today.minutesNone(budget)}</p>
+            ) : (
+              <div className="minutes-plan">
+                <p className="minutes-summary">{t.today.minutesSummary(picked.length, totalMinutes(picked))}</p>
+                <ul className="minutes-list">
+                  {picked.map(({ task, tier }) => (
+                    <li key={task.id} className="minutes-row">
+                      <span className="minutes-name">{task.title}</span>
+                      <span className="muted">
+                        {task.duration_minutes != null
+                          ? t.taskForm.durationLabel(task.duration_minutes)
+                          : t.today.minutesGuess}
+                        {tier === 'soon' ? ` · ${t.today.minutesEarly}` : ''}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-small"
+                        aria-label={t.today.minutesDoneAria(task.title)}
+                        onClick={() => quickComplete(task)}
+                      >
+                        {t.today.minutesDone}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+        </section>
+      )}
+
       {vacations.map(({ spaceName, pause, self, canEnd }) => (
         <div key={pause.id} className="vacation-banner" role="status">
           <span>{self ? t.vacation.bannerSelf(spaceName) : t.vacation.bannerSpace(spaceName)}</span>
@@ -354,6 +438,7 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
             <TaskCard
               key={task.id}
               highlighted={task.id === highlightId}
+              nextUp={remaining > 1 && task.id === next?.task.id}
               task={task}
               today={today}
               spaceName={showSpaceNames ? spaceNames.get(task.space_id) : undefined}
@@ -392,6 +477,7 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
             <TaskCard
               key={task.id}
               highlighted={task.id === highlightId}
+              nextUp={remaining > 1 && task.id === next?.task.id}
               task={task}
               today={today}
               spaceName={showSpaceNames ? spaceNames.get(task.space_id) : undefined}
@@ -413,6 +499,7 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
             <TaskCard
               key={task.id}
               highlighted={task.id === highlightId}
+              nextUp={remaining > 1 && task.id === next?.task.id}
               task={task}
               today={today}
               hideDueBadge
