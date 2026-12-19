@@ -630,6 +630,16 @@ export async function fetchStatsSkips(
 
 /** Changes how often a task repeats, with the next due date that follows
  *  from it - see planIntervalChange(). */
+/** Moves one occurrence to another day (0023_reschedule_occurrence.sql):
+ *  only due_date changes, the rhythm carries on from the next completion. */
+export async function rescheduleOccurrence(taskId: string, dueDate: string, today: string): Promise<Task> {
+  const { data, error } = await supabase
+    .rpc('reschedule_occurrence', { p_task: taskId, p_due: dueDate, p_today: today })
+    .single()
+  if (error) throw error
+  return data as Task
+}
+
 export async function updateTaskInterval(taskId: string, intervalDays: number, dueDate: string): Promise<Task> {
   const { data, error } = await supabase
     .from('tasks')

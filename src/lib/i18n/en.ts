@@ -13,6 +13,7 @@ export const en: Strings = {
 
   nav: {
     today: 'Today',
+    week: 'Week',
     tasks: 'Tasks',
     rewards: 'Rewards',
     stats: 'Stats',
@@ -303,6 +304,21 @@ export const en: Strings = {
     errorReminderIntervalHours: 'The reminder frequency must be between 1 and 72 hours.',
     errorReminderDaily: 'The daily reminder must repeat every 1 to 30 days.',
     errorFinalReminder: 'The final reminder must be between 1 and 1440 minutes before the end.',
+  },
+
+  week: {
+    title: 'This week',
+    subtitle: "What's waiting each day, by each task's rhythm.",
+    dayAria: (day: string, n: number) => `${day}: ${n === 0 ? 'no tasks' : n === 1 ? '1 task' : `${n} tasks`}`,
+    load: (minutes: number) => `about ${minutes} min`,
+    heavy: (minutes: number) => `busy · about ${minutes} min`,
+    free: 'A free day',
+    move: 'Move',
+    moveAria: (name: string) => `Move ${name} to another day`,
+    repeat: 'repeats',
+    moveTitle: (name: string) => `Which day should ${name} move to?`,
+    moveBody: 'Only this time moves. Once it is done, the task keeps its usual rhythm.',
+    moved: (name: string, day: string) => `${name} moved to ${day}.`,
   },
 
   tasks: {

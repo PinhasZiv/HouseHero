@@ -4,9 +4,9 @@
 // Today, Plants and More that was six - more than a phone's bottom bar holds
 // comfortably. They now share one "Home" tab with a switch at its top. Links
 // written before that (a reward-request notification opens ?tab=rewards)
-// still land in the right place.
+// still land in the right place. The weekly board (stage 4b) is the fifth.
 
-export type Tab = 'today' | 'plants' | 'home' | 'more'
+export type Tab = 'today' | 'week' | 'plants' | 'home' | 'more'
 export type HomeSection = 'tasks' | 'rewards' | 'stats'
 
 export interface Route {
@@ -14,7 +14,7 @@ export interface Route {
   section: HomeSection
 }
 
-export const TAB_ORDER: Tab[] = ['today', 'plants', 'home', 'more']
+export const TAB_ORDER: Tab[] = ['today', 'week', 'plants', 'home', 'more']
 export const HOME_SECTIONS: HomeSection[] = ['tasks', 'rewards', 'stats']
 
 const DEFAULT_SECTION: HomeSection = 'tasks'
