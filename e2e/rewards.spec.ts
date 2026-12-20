@@ -223,6 +223,113 @@ test.describe('rewards', () => {
     await expect(history.locator('.history-row', { hasText: 'בוקר בלי השכמה' })).toContainText('אושר')
     await expect(history.locator('.history-row', { hasText: 'גלידה' })).toContainText('נדחה')
   })
+  test('a shared reward fills from everyone\'s points this week, and asking for it reserves nobody\'s own', async ({ page }) => {
+    const today = jerusalemToday()
+    const db = makeFakeDb({
+      // Nothing to spend personally: a shared reward doesn't need it.
+      profile: { ...makeFakeDb().profile, lifetime_points: 130, spendable_points: 0 },
+      otherPeople: [{ ...DANA_WITH_POINTS }],
+      rewards: [
+        { id: 'r-movie', space_id: FAKE_SPACE_ID, title: 'ערב סרט ביחד', description: null, cost: 40, created_by: FAKE_USER_ID, created_at: new Date().toISOString(), kind: 'shared' },
+      ],
+      taskCompletions: [
+        completion('c1', FAKE_USER_ID, 30, today),
+        completion('c2', DANA_WITH_POINTS.id, 20, today),
+        // Last week doesn't count toward this week's goal.
+        completion('c3', FAKE_USER_ID, 100, daysBefore(today, 8)),
+      ],
+    })
+    await seed(page, db)
+    await page.goto('/')
+    await openHome(page, 'תגמולים')
+
+    const card = page.locator('.task-card.reward-shared', { hasText: 'ערב סרט ביחד' })
+    await expect(card.locator('.chip-shared')).toHaveText('משותף')
+    await expect(card).toContainText('השבוע צברתם יחד 40 מתוך 40')
+    await expect(card.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40')
+    await card.getByRole('button', { name: 'בקשת מימוש משותף של ערב סרט ביחד' }).click()
+
+    await expect(page.locator('.toast')).toContainText('נשלחה לאישור')
+    expect(db.redemptions[0]).toMatchObject({ kind: 'shared', cost: 40, status: 'pending', requested_by: FAKE_USER_ID })
+    const pending = page.locator('.task-card', { hasText: 'הבקשה שלך, מהנקודות של כולם' })
+    await expect(pending).toBeVisible()
+    // 50 earned together, 40 taken by the request: 10 left toward the next one.
+    await expect(card).toContainText('השבוע צברתם יחד 10 מתוך 40')
+    await expect(card.getByRole('button', { name: 'חסרות 30' })).toBeDisabled()
+    // A shared request holds back none of your own points.
+    await expect(page.locator('.reserved-note')).toHaveCount(0)
+  })
+
+  test('approving a shared request takes the cost from both of you, in proportion to this week\'s points', async ({ page }) => {
+    const today = jerusalemToday()
+    const db = makeFakeDb({
+      profile: { ...makeFakeDb().profile, lifetime_points: 200, spendable_points: 200 },
+      otherPeople: [{ ...DANA_WITH_POINTS }],
+      rewards: [
+        { id: 'r-movie', space_id: FAKE_SPACE_ID, title: 'ערב סרט ביחד', description: null, cost: 50, created_by: FAKE_USER_ID, created_at: new Date().toISOString(), kind: 'shared' },
+      ],
+      taskCompletions: [completion('c1', FAKE_USER_ID, 60, today), completion('c2', DANA_WITH_POINTS.id, 40, today)],
+      redemptions: [
+        { id: 'red-shared', space_id: FAKE_SPACE_ID, reward_id: 'r-movie', reward_title: 'ערב סרט ביחד', cost: 50, requested_by: DANA_WITH_POINTS.id, approved_by: null, status: 'pending', requested_at: new Date().toISOString(), decided_at: null, kind: 'shared', week_start: weekStart(today), shares: null },
+      ],
+    })
+    await seed(page, db)
+    await page.goto('/')
+    await openHome(page, 'תגמולים')
+
+    const pending = page.locator('.task-card', { hasText: 'מהנקודות של כולם' })
+    await expect(pending).toContainText('דנה כהן מבקש/ת, מהנקודות של כולם: ערב סרט ביחד')
+    // Before approving, it says what approving would take from whom.
+    await expect(pending.locator('.shares-preview')).toHaveText('באישור יורדו: דנה כהן 20 נקודות, Test Person 30 נקודות')
+
+    await pending.getByRole('button', { name: 'אישור המימוש של ערב סרט ביחד' }).click()
+    await expect(page.getByText('אושר המימוש של ערב סרט ביחד.')).toBeVisible()
+    expect(db.profile.spendable_points).toBe(170)
+    expect(db.otherPeople[0].spendable_points).toBe(80)
+    expect(db.redemptions[0].shares).toEqual({ [FAKE_USER_ID]: 30, [DANA_WITH_POINTS.id]: 20 })
+
+    await page.locator('.redemption-history summary').click()
+    await expect(page.locator('.redemption-history .history-row', { hasText: 'ערב סרט ביחד' })).toContainText('ירדו:')
+  })
+
+  test('a new reward can be made shared, and then its cost reads as a weekly goal', async ({ page }) => {
+    const db = makeFakeDb()
+    await seed(page, db)
+    await page.goto('/')
+    await openHome(page, 'תגמולים')
+
+    await page.getByRole('button', { name: 'הוספת התגמול הראשון' }).click()
+    const sheet = page.locator('.sheet')
+    await sheet.getByRole('textbox').first().fill('ערב סרט ביחד')
+    await expect(sheet.getByText('מחיר בנקודות')).toBeVisible()
+    await sheet.getByRole('button', { name: 'משותף לכל הבית' }).click()
+    await expect(sheet.getByRole('button', { name: 'משותף לכל הבית' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(sheet.getByText('יעד שבועי משותף בנקודות')).toBeVisible()
+    await sheet.getByRole('spinbutton').fill('80')
+    await sheet.getByRole('button', { name: 'הוספת תגמול' }).click()
+
+    await expect.poll(() => db.rewards.length).toBe(1)
+    expect(db.rewards[0]).toMatchObject({ title: 'ערב סרט ביחד', cost: 80, kind: 'shared' })
+    await expect(page.locator('.task-card.reward-shared', { hasText: 'ערב סרט ביחד' })).toContainText('השבוע צברתם יחד 0 מתוך 80')
+  })
 })
+
+function jerusalemToday(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date())
+}
+
+function daysBefore(iso: string, days: number): string {
+  const [y, m, d] = iso.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d - days)).toISOString().slice(0, 10)
+}
+
+function weekStart(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number)
+  return daysBefore(iso, new Date(Date.UTC(y, m - 1, d)).getUTCDay())
+}
+
+function completion(id: string, userId: string, points: number, completedOn: string) {
+  return { id, task_id: 'task-x', user_id: userId, points_awarded: points, completed_on: completedOn, created_at: `${completedOn}T08:00:00Z`, completion_group: null }
+}
 
 const DANA_WITH_POINTS = { id: '33333333-3333-4333-8333-333333333333', display_name: 'דנה כהן', avatar_url: null, email: 'dana@example.com', lifetime_points: 100, spendable_points: 100 }

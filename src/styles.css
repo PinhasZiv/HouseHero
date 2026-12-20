@@ -1954,3 +1954,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .spread-row { display: grid; gap: 2px; }
 .spread-name { font-weight: 600; }
 .lighter-day { display: block; min-height: 44px; text-align: start; }
+
+/* Shared rewards (stage 6c) */
+.chip-shared { background: var(--accent-soft); color: var(--accent-strong); font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; }
+.reward-kind { margin-top: 6px; }
+.shared-progress { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; margin: 8px 0 2px; }
+.shared-progress > span { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width 0.3s ease; }
+.history-shares { display: inline; }

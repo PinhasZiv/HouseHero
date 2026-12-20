@@ -6,6 +6,7 @@ import type {
   Profile,
   ReminderPolicy,
   Reward,
+  RewardKind,
   RewardRedemption,
   Space,
   Task,
@@ -15,6 +16,7 @@ import type {
 } from './types'
 import type { EndCondition, RecurrenceMode, TaskType } from './taskDue'
 import type { Pause } from './pauses'
+import type { SharedPot } from './sharedReward'
 
 // Thin wrappers over the queries the screens need. Errors are thrown rather
 // than returned so callers can use one try/catch per user action, and RLS does
@@ -489,6 +491,7 @@ export interface NewReward {
   title: string
   description?: string
   cost: number
+  kind?: RewardKind
 }
 
 export async function createReward(reward: NewReward, userId: string): Promise<Reward> {
@@ -499,6 +502,7 @@ export async function createReward(reward: NewReward, userId: string): Promise<R
       title: reward.title.trim(),
       description: reward.description?.trim() || null,
       cost: reward.cost,
+      kind: reward.kind ?? 'personal',
       created_by: userId,
     })
     .select()
@@ -527,6 +531,22 @@ export async function fetchRedemptions(spaceId: string): Promise<RewardRedemptio
     .order('requested_at', { ascending: false })
   if (error) throw error
   return (data ?? []) as RewardRedemption[]
+}
+
+/** This week's points in the home and what shared requests already took. */
+export async function fetchSharedPot(spaceId: string, today: string): Promise<SharedPot> {
+  const { data, error } = await supabase.rpc('shared_pot', { p_space: spaceId, p_today: today })
+  if (error) throw error
+  return data as SharedPot
+}
+
+/** Asks to use a shared reward from this week's points; someone else approves. */
+export async function requestSharedRedemption(rewardId: string, today: string): Promise<RewardRedemption> {
+  const { data, error } = await supabase.rpc('request_shared_redemption', { p_reward: rewardId, p_today: today }).single()
+  if (error) {
+    throw new Error(error.message.includes('insufficient_points') ? t().rewards.notEnoughShared : error.message)
+  }
+  return data as RewardRedemption
 }
 
 export async function requestRedemption(rewardId: string): Promise<RewardRedemption> {
