@@ -191,15 +191,18 @@ test('closing the last task of the day gets a short moment, once a day', async (
   await expect(page.locator('.day-closed')).toHaveCount(0)
 })
 
-test('a lone occasional action stays on the card, and a snoozed card keeps its resume button in sight', async ({ page }) => {
+test('a one-time task on Today offers snooze and edit, together behind "more"', async ({ page }) => {
   const db = makeFakeDb({ tasks: [task('once', 'להרכיב מדף', { task_type: 'one_time', recurrence_mode: null, interval_days: null })] })
   await seed(page, db)
   await page.goto('/')
 
   const card = page.locator('.task-card', { hasText: 'להרכיב מדף' })
-  // A one-time task can only be snoozed - one action, on the card itself.
-  await expect(card.getByRole('button', { name: 'השהיית התזכורת של להרכיב מדף' })).toBeVisible()
-  await expect(card.getByRole('button', { name: /פעולות נוספות/ })).toHaveCount(0)
+  // Snooze and edit are two occasional actions, so neither sits on the card.
+  await expect(card.getByRole('button', { name: 'השהיית התזכורת של להרכיב מדף' })).toHaveCount(0)
+  await card.getByRole('button', { name: 'פעולות נוספות: להרכיב מדף' }).click()
+  const menu = page.getByRole('dialog', { name: 'להרכיב מדף' })
+  await expect(menu.getByRole('button', { name: 'השהיית התזכורת של להרכיב מדף' })).toBeVisible()
+  await expect(menu.getByRole('button', { name: 'עריכת להרכיב מדף' })).toBeVisible()
 })
 
 test('choosing from the menu closes it before the next sheet opens', async ({ page }) => {

@@ -467,6 +467,7 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
             <TaskCard
               key={task.id}
               highlighted={task.id === highlightId}
+              onEdit={() => openEdit(task)}
               nextUp={remaining > 1 && task.id === next?.task.id}
               task={task}
               today={today}
@@ -487,6 +488,7 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
             <TaskCard
               key={task.id}
               highlighted={task.id === highlightId}
+              onEdit={() => openEdit(task)}
               task={task}
               today={today}
               spaceName={showSpaceNames ? spaceNames.get(task.space_id) : undefined}
@@ -506,6 +508,7 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
             <TaskCard
               key={task.id}
               highlighted={task.id === highlightId}
+              onEdit={() => openEdit(task)}
               nextUp={remaining > 1 && task.id === next?.task.id}
               task={task}
               today={today}
@@ -530,6 +533,7 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
             <TaskCard
               key={task.id}
               highlighted={task.id === highlightId}
+              onEdit={() => openEdit(task)}
               nextUp={remaining > 1 && task.id === next?.task.id}
               task={task}
               today={today}
@@ -553,6 +557,7 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
             <TaskCard
               key={task.id}
               highlighted={task.id === highlightId}
+              onEdit={() => openEdit(task)}
               task={task}
               today={today}
               spaceName={showSpaceNames ? spaceNames.get(task.space_id) : undefined}
@@ -576,6 +581,7 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
             <TaskCard
               key={task.id}
               highlighted={task.id === highlightId}
+              onEdit={() => openEdit(task)}
               task={task}
               today={today}
               spaceName={showSpaceNames ? spaceNames.get(task.space_id) : undefined}
@@ -604,6 +610,7 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
               <TaskCard
                 key={task.id}
                 highlighted={task.id === highlightId}
+              onEdit={() => openEdit(task)}
                 task={task}
                 today={today}
                 spaceName={showSpaceNames ? spaceNames.get(task.space_id) : undefined}
