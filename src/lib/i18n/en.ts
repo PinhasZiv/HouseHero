@@ -107,8 +107,6 @@ export const en: Strings = {
     emptyTitle: 'No tasks yet',
     emptyBody: 'Add the first one and HouseHero will start reminding everyone in the space.',
     addTask: 'Add a task',
-    editHint: 'To edit a task, go to Home › Tasks.',
-    editHintButton: 'Go to Tasks',
     progress: (handled: number, total: number) => `${handled} of ${total} taken care of today`,
     progressLeft: (n: number) => (n === 1 ? 'One more and today is done' : `${n} more and today is done`),
     progressDone: "Everything for today is taken care of",
