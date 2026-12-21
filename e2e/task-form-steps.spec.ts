@@ -117,7 +117,8 @@ test.describe('the two-step task form', () => {
   })
 
   test('editing a task with set weekdays and its own reminder shows all of it', async ({ page }) => {
-    await seed(page, makeFakeDb({ tasks: [task('t', 'לסדר בגדים', { recurrence_mode: 'weekly_days', weekly_days: [4], reminder_hour: 14 })] }))
+    // Two weekdays: one fixed day reads as "every week" (see below).
+    await seed(page, makeFakeDb({ tasks: [task('t', 'לסדר בגדים', { recurrence_mode: 'weekly_days', weekly_days: [1, 4], reminder_hour: 14 })] }))
     await page.goto('/')
     await openHome(page, 'משימות')
     await cardAction(page.locator('.task-card', { hasText: 'לסדר בגדים' }), 'עריכת לסדר בגדים')
@@ -129,3 +130,66 @@ test.describe('the two-step task form', () => {
     await expect(form.getByLabel('שעת התזכורת של המשימה')).toHaveValue('14:00')
   })
 })
+
+test.describe('every week on a fixed day', () => {
+  test('a new weekly task can be pinned to a day, and its first date is the nearest such day', async ({ page }) => {
+    const db = makeFakeDb({ tasks: [task('t', 'קיים')] })
+    await seed(page, db)
+    await page.goto('/')
+    const form = await openNewTask(page)
+
+    await form.locator('#task-title').fill('ניקוי שירותים')
+    await form.getByRole('button', { name: 'כל שבוע', exact: true }).click()
+    const days = form.getByRole('group', { name: 'באיזה יום' })
+    await expect(days.getByRole('button', { name: 'לא משנה' })).toHaveAttribute('aria-pressed', 'true')
+    await days.getByRole('button', { name: 'כל שבוע ביום חמישי' }).click()
+    await expect(days.getByRole('button', { name: 'כל שבוע ביום חמישי' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(days).toContainText('הפעם הבאה:')
+    await form.getByRole('button', { name: 'הוספת משימה' }).click()
+
+    await expect.poll(() => db.tasks.find((row) => row.title === 'ניקוי שירותים')?.weekly_days).toEqual([4])
+    const created = db.tasks.find((row) => row.title === 'ניקוי שירותים')!
+    expect(created.recurrence_mode).toBe('weekly_days')
+    expect(created.due_date).toBe(nextOn(jerusalemToday(), 4))
+  })
+
+  test('an existing weekly task can get a fixed day, and go back to any day', async ({ page }) => {
+    const db = makeFakeDb({ tasks: [task('t', 'ניקוי שירותים')] })
+    await seed(page, db)
+    await page.goto('/')
+    await openHome(page, 'משימות')
+    await cardAction(page.locator('.task-card', { hasText: 'ניקוי שירותים' }), 'עריכת ניקוי שירותים')
+
+    let form = page.getByRole('dialog', { name: 'עריכת משימה' })
+    await form.getByRole('group', { name: 'באיזה יום' }).getByRole('button', { name: 'כל שבוע ביום שני' }).click()
+    await form.getByRole('button', { name: 'שמירה', exact: true }).click()
+
+    await expect.poll(() => db.tasks[0].recurrence_mode).toBe('weekly_days')
+    expect(db.tasks[0].weekly_days).toEqual([1])
+    expect(db.tasks[0].due_date).toBe(nextOn(jerusalemToday(), 1))
+
+    // Opened again, it reads as "every week" on Monday.
+    await cardAction(page.locator('.task-card', { hasText: 'ניקוי שירותים' }), 'עריכת ניקוי שירותים')
+    form = page.getByRole('dialog', { name: 'עריכת משימה' })
+    await expect(form.getByRole('button', { name: 'כל שבוע', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    const days = form.getByRole('group', { name: 'באיזה יום' })
+    await expect(days.getByRole('button', { name: 'כל שבוע ביום שני' })).toHaveAttribute('aria-pressed', 'true')
+
+    await days.getByRole('button', { name: 'לא משנה' }).click()
+    await form.getByRole('button', { name: 'שמירה', exact: true }).click()
+    await expect.poll(() => db.tasks[0].recurrence_mode).toBe('interval')
+    expect(db.tasks[0].interval_days).toBe(7)
+  })
+})
+
+function jerusalemToday(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date())
+}
+
+/** The nearest date on `day` (0 = Sunday) from `today`, today included. */
+function nextOn(today: string, day: number): string {
+  const [y, m, d] = today.split('-').map(Number)
+  const date = new Date(Date.UTC(y, m - 1, d))
+  date.setUTCDate(date.getUTCDate() + ((day - date.getUTCDay() + 7) % 7))
+  return date.toISOString().slice(0, 10)
+}
