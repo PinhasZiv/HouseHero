@@ -1943,7 +1943,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .week-day { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); }
 .week-day-heavy { border-color: var(--due); }
 .week-day-droppable { outline: 2px dashed var(--border); outline-offset: 2px; }
-.week-day-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: 1rem; }
+.week-day-head { display: flex; align-items: center; gap: 4px; margin: -6px 0 0; }
+.week-day-title { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 8px; margin: 0; font-size: 1rem; }
+.week-add { flex: none; width: 44px; height: 44px; margin-inline-end: -10px; border: 0; }
+.week-owner { margin-top: 12px; }
 .week-load { color: var(--text-muted); font-size: 0.86rem; font-weight: 500; }
 .week-load-heavy { color: var(--due); font-weight: 600; }
 .week-empty { margin: 0; font-size: 0.9rem; }
@@ -1951,12 +1954,28 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .week-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; border-top: 1px solid var(--border); }
 .week-item:first-child { border-top: 0; }
 .week-item-movable { cursor: grab; }
-.week-item-name { min-width: 0; }
+.week-item .task-checkbox { width: 44px; height: 44px; margin-inline-start: -7px; }
+.week-item-main { flex: 1; min-width: 0; min-height: 44px; display: grid; align-content: center; gap: 1px; padding: 6px 0; border: 0; background: none; color: var(--text); font: inherit; text-align: start; }
+.week-item-name { min-width: 0; overflow-wrap: break-word; unicode-bidi: plaintext; text-align: start; }
+.week-item-meta { display: flex; flex-wrap: wrap; gap: 0 8px; color: var(--text-muted); font-size: 0.82rem; }
+.week-item-late { color: var(--late); font-weight: 600; }
 .week-move { margin: 0; min-height: 44px; min-width: 44px; padding: 0 8px; }
 .week-repeat { font-size: 0.86rem; }
 .week-move-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 8px 0; }
-@media (min-width: 900px) {
-  .week-board { grid-template-columns: repeat(7, 1fr); }
+/* Seven days side by side need more room than the app's phone-wide column,
+   so on a wide screen the board steps out of it, centred. */
+@media (min-width: 1100px) {
+  .week-board {
+    --board: min(1240px, 100vw - 48px);
+    width: var(--board);
+    margin-inline: calc(50% - var(--board) / 2);
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .week-day { padding: 12px 10px; }
+  .week-item { flex-wrap: wrap; gap: 0 4px; padding-bottom: 4px; }
+  .week-item-main { flex-basis: 60%; }
+  .week-move, .week-repeat { margin-inline-start: auto; }
 }
 
 /* Stage 4c: spreading a heavy week. */
@@ -1964,6 +1983,12 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .spread-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; }
 .spread-row { display: grid; gap: 2px; }
 .spread-name { font-weight: 600; }
+.duration-prompt { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin: 8px 0 0; color: var(--text-muted); font-size: 0.9rem; }
+.duration-prompt .link-button { margin: 0; min-height: 44px; min-width: 44px; }
+.duration-list { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 14px; }
+.duration-list li { display: grid; gap: 6px; }
+.duration-name { font-weight: 600; unicode-bidi: plaintext; text-align: start; }
+.duration-progress { flex: 1; align-self: center; }
 .lighter-day { display: block; min-height: 44px; text-align: start; }
 
 /* Shared rewards (stage 6c) */

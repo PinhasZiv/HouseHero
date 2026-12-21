@@ -14,6 +14,20 @@
   </head>
   <body>
     <script>
+      // The chosen light or dark theme, before the first paint, so a dark
+      // screen never flashes white. Kept in step by src/lib/theme.ts.
+      ;(function () {
+        var choice = null
+        try {
+          choice = localStorage.getItem('househero.theme')
+        } catch (error) {
+          // Storage blocked: follow the phone.
+        }
+        var dark = choice === 'dark' || (choice !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
+      })()
+    </script>
+    <script>
       // Applies the saved language before the first paint. Without this the
       // page renders in the markup's direction and then flips once React
       // loads, which is a visible jolt on a slow phone.

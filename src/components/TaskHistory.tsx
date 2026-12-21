@@ -5,6 +5,7 @@ import { googleCalendarUrl } from '../lib/googleCalendar'
 import { addDays, currentOccurrence, formatTimeIn, todayIn } from '../lib/taskDue'
 import { median, summarizeCadence, SUGGESTION_WINDOW_DAYS } from '../lib/cadence'
 import { buildTimeline, type TimelineEntry } from '../lib/taskTimeline'
+import { assigneeLabel } from '../lib/turns'
 import { useI18n } from '../lib/i18n'
 import { useDialog } from '../lib/useDialog'
 import { useApp } from '../state/AppState'
@@ -16,6 +17,8 @@ import { useToast } from './Toast'
 interface TaskHistoryProps {
   task: Task
   onClose: () => void
+  /** Offers a way into the edit form, where the list behind has none. */
+  onEdit?: () => void
 }
 
 /**
@@ -29,7 +32,7 @@ interface TaskHistoryProps {
  * Undoing a completion removes its row here too, the same way it restores
  * everything else about that completion as if it had not happened.
  */
-export function TaskHistory({ task, onClose }: TaskHistoryProps) {
+export function TaskHistory({ task, onClose, onEdit }: TaskHistoryProps) {
   const { people, session, today, profile, reminderOverrides, patchReminderOverride, pauses, isPaused } = useApp()
   const { t, language } = useI18n()
   const { titleId, dialogProps } = useDialog<HTMLDivElement>(onClose)
@@ -86,13 +89,7 @@ export function TaskHistory({ task, onClose }: TaskHistoryProps) {
           ? describeWeeklyDays(task.weekly_days ?? [], language)
           : describeInterval(task.interval_days ?? 1, language)
 
-  const assignedLabel = !task.assigned_to
-    ? t.common.everyone
-    : task.assigned_to === selfId
-      ? t.task.assignedToYou
-      : t.task.assignedTo(
-          people.get(task.assigned_to)?.display_name || people.get(task.assigned_to)?.email || t.task.someoneElse,
-        )
+  const assignedLabel = assigneeLabel(task, people, selfId, t) ?? t.common.everyone
 
   // Every cycle, newest first: done (by whom, when), skipped (by whom,
   // when), missed, and vacations - see buildTimeline().
@@ -317,6 +314,11 @@ export function TaskHistory({ task, onClose }: TaskHistoryProps) {
           <button type="button" className="btn btn-ghost" onClick={onClose}>
             {t.common.close}
           </button>
+          {onEdit && (
+            <button type="button" className="btn btn-primary" onClick={onEdit}>
+              {t.task.actionEdit}
+            </button>
+          )}
         </div>
       </div>
     </div>

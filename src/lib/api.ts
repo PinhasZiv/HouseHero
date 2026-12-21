@@ -194,6 +194,8 @@ export interface NewTask {
    *  TasksScreen.tsx for where this gets computed. */
   alreadyFinished?: boolean
   durationMinutes?: number | null
+  /** Taken in turns; assignedTo is then whose turn it is now. */
+  rotates?: boolean
 }
 
 function taskInsertPayload(task: NewTask) {
@@ -220,6 +222,7 @@ function taskInsertPayload(task: NewTask) {
     reminder_minute: isTimeLimited ? new Date(task.startsAt ?? task.dueDate).getUTCMinutes() : task.reminderMinute,
     due_date: isTimeLimited ? (task.expiresAt ?? task.dueDate).slice(0, 10) : task.dueDate,
     assigned_to: task.assignedTo || null,
+    rotates: task.taskType === 'recurring' && Boolean(task.assignedTo) && Boolean(task.rotates),
     starts_at: isTimeLimited ? (task.startsAt ?? null) : null,
     expires_at: isTimeLimited ? (task.expiresAt ?? null) : null,
     reminder_policy: isTimeLimited ? (task.reminderPolicy ?? null) : null,
@@ -672,6 +675,18 @@ export async function updateTaskReminderTime(taskId: string, hour: number, minut
   const { data, error } = await supabase
     .from('tasks')
     .update({ reminder_hour: hour, reminder_minute: minute })
+    .eq('id', taskId)
+    .select()
+    .single()
+  if (error) throw error
+  return data as Task
+}
+
+/** Sets about how long a task takes, for everyone in the space - or clears it. */
+export async function updateTaskDuration(taskId: string, minutes: number | null): Promise<Task> {
+  const { data, error } = await supabase
+    .from('tasks')
+    .update({ duration_minutes: minutes })
     .eq('id', taskId)
     .select()
     .single()

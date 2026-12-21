@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as api from '../lib/api'
+import { celebrateAt } from '../lib/celebrate'
 import { errorMessage } from '../lib/errors'
 import { formatDate, relativeDay } from '../lib/format'
 import { useI18n } from '../lib/i18n'
@@ -7,9 +8,18 @@ import { minutesOf } from '../lib/nextUp'
 import { useDialog } from '../lib/useDialog'
 import { buildWeek, DAY_CAP_MINUTES, isHeavy, type BoardDay } from '../lib/weekBoard'
 import { rebalance, type Move } from '../lib/planner'
-import { compareBySchedule } from '../lib/taskDue'
-import type { Task } from '../lib/types'
+import { personalPause } from '../lib/pauses'
+import { classify, compareBySchedule } from '../lib/taskDue'
+import { assigneeAfter, assigneeLabel } from '../lib/turns'
+import type { Member, Task } from '../lib/types'
 import { useApp } from '../state/AppState'
+import { useAddTask } from '../state/useAddTask'
+import { useEditTask } from '../state/useEditTask'
+import { useQuickCompletion } from '../state/useQuickCompletion'
+import { DurationPrompt } from './DurationPrompt'
+import { PlusIcon } from './Icons'
+import { TaskForm } from './TaskForm'
+import { TaskHistory } from './TaskHistory'
 import { useToast } from './Toast'
 
 /** Today's own choice to show or hide others' tasks - the board follows it,
@@ -29,28 +39,105 @@ function readShowOthers(): boolean {
  * to, and a heavy day marked. A task's current occurrence can move to
  * another day - dragged on a wide screen, or through "Move" anywhere - and
  * only that one moves; the rhythm carries on from when it is done.
+ *
+ * Tapping a task opens it, today's can be marked done on the spot, and every
+ * day has its own "add".
  */
 export function WeekScreen() {
-  const { tasks, today, session, people, profile, isPaused, patchTask } = useApp()
+  const { tasks, today, session, people, profile, pauses, currentSpace, isPaused, patchTask, removeTask } = useApp()
   const { t, language } = useI18n()
   const toast = useToast()
   const selfId = session?.user.id ?? null
   const timezone = profile?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
   const [moving, setMoving] = useState<Task | null>(null)
   const [dragged, setDragged] = useState<string | null>(null)
-  const showOthers = readShowOthers()
+  const [showOthers, setShowOthers] = useState(readShowOthers)
+  const { quickComplete, sheet: completionSheet } = useQuickCompletion()
+  const addTask = useAddTask()
+  const saveEdit = useEditTask()
+  const [viewing, setViewing] = useState<Task | null>(null)
+  const [editing, setEditing] = useState<Task | null>(null)
+  const [addingOn, setAddingOn] = useState<string | null>(null)
+  const [members, setMembers] = useState<Member[]>([])
+  const [completing, setCompleting] = useState<string | null>(null)
 
-  const visible = useMemo(
-    () => tasks.filter((task) => !isPaused(task) && (showOthers || !task.assigned_to || task.assigned_to === selfId)),
-    [tasks, isPaused, showOthers, selfId],
+  function chooseOwners(all: boolean) {
+    setShowOthers(all)
+    try {
+      localStorage.setItem(SHOW_OTHERS_KEY, all ? '1' : '0')
+    } catch {
+      // Storage blocked; the choice just will not persist.
+    }
+  }
+
+  // Who the form can assign to: the members of the task's own space.
+  function loadMembers(spaceId: string) {
+    setMembers((current) => (current.every((member) => member.space_id === spaceId) ? current : []))
+    api
+      .fetchMembers(spaceId)
+      .then(setMembers)
+      .catch(() => {})
+  }
+
+  async function completeNow(task: Task, event: React.MouseEvent<HTMLButtonElement>) {
+    if (completing) return
+    const rect = event.currentTarget.getBoundingClientRect()
+    setCompleting(task.id)
+    try {
+      if (await quickComplete(task)) celebrateAt(rect.left + rect.width / 2, rect.top + rect.height / 2, task.points)
+    } finally {
+      setCompleting(null)
+    }
+  }
+
+
+  // Whose turn the later repeats of a task taken in turns will be.
+  const turnSpaces = useMemo(
+    () => [...new Set(tasks.filter((task) => task.rotates && !task.is_done).map((task) => task.space_id))].sort().join(),
+    [tasks],
   )
+  const [turnOrder, setTurnOrder] = useState<ReadonlyMap<string, string[]>>(new Map())
+  useEffect(() => {
+    if (!turnSpaces) return
+    let cancelled = false
+    Promise.all(
+      turnSpaces.split(',').map(async (id) => [id, (await api.fetchMembers(id)).map((member) => member.user_id)] as const),
+    )
+      .then((rows) => {
+        if (!cancelled) setTurnOrder(new Map(rows))
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [turnSpaces])
+  const ownerOf = useCallback(
+    (task: Task, turn: number) =>
+      assigneeAfter(
+        task,
+        turn,
+        (turnOrder.get(task.space_id) ?? []).filter((id) => !personalPause(pauses, task.space_id, id)),
+      ),
+    [turnOrder, pauses],
+  )
+
+  const open = useMemo(() => tasks.filter((task) => !isPaused(task)), [tasks, isPaused])
+  const shown = useCallback(
+    (task: Task, turn: number) => {
+      const owner = ownerOf(task, turn)
+      return showOthers || owner === null || owner === selfId
+    },
+    [ownerOf, showOthers, selfId],
+  )
+  // What the planner may move: the same tasks, by whose turn it is now.
+  const visible = useMemo(() => open.filter((task) => shown(task, 0)), [open, shown])
   const week = useMemo(() => {
     // Inside a day: what was due first comes first, then by name.
-    return buildWeek(visible, today, timezone, minutesOf).map((day) => ({
+    return buildWeek(open, today, timezone, minutesOf, new Date(), shown).map((day) => ({
       ...day,
       items: [...day.items].sort((a, b) => compareBySchedule(a.task, b.task) || a.task.title.localeCompare(b.task.title)),
     }))
-  }, [visible, today, timezone])
+  }, [open, today, timezone, shown])
   const peopleCount = Math.max(1, people.size)
   const anyHeavy = week.some((day) => isHeavy(day.minutes, peopleCount))
   const [proposal, setProposal] = useState<Move[] | null>(null)
@@ -79,6 +166,19 @@ export function WeekScreen() {
     return date === today || relative === 'מחר' || relative === 'tomorrow' ? relative : formatDate(date, language)
   }
 
+  /** Under a task's name: that it is late, and whose it is that day. */
+  function details(task: Task, turn: number, date: string) {
+    const late = date === today && classify(task, today).status === 'late'
+    const owner = assigneeLabel({ ...task, assigned_to: ownerOf(task, turn) }, people, selfId, t)
+    if (!late && !owner) return null
+    return (
+      <span className="week-item-meta">
+        {late && <span className="week-item-late">{t.week.late}</span>}
+        {owner && <span>{owner}</span>}
+      </span>
+    )
+  }
+
   return (
     <div className="screen fade-in">
       <header className="screen-header">
@@ -89,6 +189,22 @@ export function WeekScreen() {
             {t.week.spread}
           </button>
         )}
+        {people.size > 1 && (
+          <div className="segmented week-owner" role="group" aria-label={t.week.ownerAria}>
+            {[false, true].map((all) => (
+              <button
+                key={String(all)}
+                type="button"
+                aria-pressed={showOthers === all}
+                className={showOthers === all ? 'segment segment-active' : 'segment'}
+                onClick={() => chooseOwners(all)}
+              >
+                {all ? t.week.ownerAll : t.week.ownerMine}
+              </button>
+            ))}
+          </div>
+        )}
+        <DurationPrompt />
       </header>
 
       <div className="week-board">
@@ -110,6 +226,7 @@ export function WeekScreen() {
                 if (task) void move(task, day.date).catch((cause) => toast.show(errorMessage(cause), { tone: 'error' }))
               }}
             >
+              <div className="week-day-head">
               <h2 className="week-day-title">
                 <span>{dayLabel(day.date)}</span>
                 {day.minutes > 0 && (
@@ -118,11 +235,25 @@ export function WeekScreen() {
                   </span>
                 )}
               </h2>
+              {currentSpace && (
+                <button
+                  type="button"
+                  className="icon-button week-add"
+                  aria-label={t.week.addAria(dayLabel(day.date))}
+                  onClick={() => {
+                    loadMembers(currentSpace.id)
+                    setAddingOn(day.date)
+                  }}
+                >
+                  <PlusIcon size={18} />
+                </button>
+              )}
+              </div>
               {day.items.length === 0 ? (
                 <p className="muted week-empty">{t.week.free}</p>
               ) : (
                 <ul className="week-items">
-                  {day.items.map(({ task, movable }) => (
+                  {day.items.map(({ task, movable, turn }) => (
                     <li
                       key={`${task.id}-${day.date}`}
                       className={movable ? 'week-item week-item-movable' : 'week-item'}
@@ -134,7 +265,25 @@ export function WeekScreen() {
                       }}
                       onDragEnd={() => setDragged(null)}
                     >
-                      <span className="week-item-name">{task.title}</span>
+                      {day.date === today && (
+                        <button
+                          type="button"
+                          className="task-checkbox"
+                          disabled={completing !== null}
+                          aria-label={t.task.completeAria(task.title)}
+                          onClick={(event) => void completeNow(task, event)}
+                        >
+                          <span className="task-checkbox-circle" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="week-item-main"
+                        onClick={() => setViewing(task)}
+                      >
+                        <span className="week-item-name">{task.title}</span>
+                        {details(task, turn, day.date)}
+                      </button>
                       {movable ? (
                         <button
                           type="button"
@@ -175,6 +324,49 @@ export function WeekScreen() {
           onCancel={() => setMoving(null)}
         />
       )}
+
+      {viewing && (
+        <TaskHistory
+          task={viewing}
+          onClose={() => setViewing(null)}
+          onEdit={() => {
+            loadMembers(viewing.space_id)
+            setEditing(viewing)
+            setViewing(null)
+          }}
+        />
+      )}
+      {editing && (
+        <TaskForm
+          today={today}
+          existing={editing}
+          members={members}
+          onCancel={() => setEditing(null)}
+          onSave={async (draft) => {
+            await saveEdit(editing, draft)
+            setEditing(null)
+          }}
+          onDelete={async () => {
+            await api.deleteTask(editing.id)
+            removeTask(editing.id)
+            setEditing(null)
+            toast.show(t.tasks.deleted)
+          }}
+        />
+      )}
+      {addingOn && (
+        <TaskForm
+          today={today}
+          initialDue={addingOn}
+          members={members}
+          onCancel={() => setAddingOn(null)}
+          onSave={async (draft) => {
+            await addTask(draft)
+            setAddingOn(null)
+          }}
+        />
+      )}
+      {completionSheet}
     </div>
   )
 }

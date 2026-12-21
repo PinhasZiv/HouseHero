@@ -10,11 +10,12 @@ import {
   type PushState,
 } from '../lib/push'
 import { LANGUAGE_NAMES, LANGUAGES, useI18n, type Language } from '../lib/i18n'
+import { chooseTheme, readThemeChoice, THEME_CHOICES } from '../lib/theme'
 import { useApp } from '../state/AppState'
 import { useToast } from './Toast'
 
 /** Which setting a sub-screen of More shows. */
-export type SettingsPart = 'notifications' | 'language' | 'account'
+export type SettingsPart = 'notifications' | 'language' | 'appearance' | 'account'
 
 export function SettingsScreen({ part }: { part: SettingsPart }) {
   const { profile, session, setProfile } = useApp()
@@ -22,6 +23,7 @@ export function SettingsScreen({ part }: { part: SettingsPart }) {
   const toast = useToast()
   const [pushState, setPushState] = useState<PushState>('prompt')
   const [busy, setBusy] = useState(false)
+  const [theme, setTheme] = useState(readThemeChoice)
 
   useEffect(() => {
     void currentPushState().then(setPushState)
@@ -83,6 +85,29 @@ export function SettingsScreen({ part }: { part: SettingsPart }) {
                 onClick={() => chooseLanguage(option)}
               >
                 {LANGUAGE_NAMES[option]}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {part === 'appearance' && (
+        <section className="card">
+          <h3>{t.settings.appearance}</h3>
+          <p className="muted">{t.settings.appearanceBody}</p>
+          <div className="segmented" role="group" aria-label={t.settings.appearance}>
+            {THEME_CHOICES.map((option) => (
+              <button
+                key={option}
+                type="button"
+                className={option === theme ? 'segment segment-active' : 'segment'}
+                aria-pressed={option === theme}
+                onClick={() => {
+                  setTheme(option)
+                  chooseTheme(option)
+                }}
+              >
+                {t.settings.themes[option]}
               </button>
             ))}
           </div>

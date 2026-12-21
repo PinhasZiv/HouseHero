@@ -48,7 +48,7 @@ describe('design tokens', () => {
   })
 
   it('gives the dark theme a value for every colour the light theme changes in it', () => {
-    const dark = tokens.slice(tokens.indexOf('@media (prefers-color-scheme: dark)'))
+    const dark = tokens.slice(tokens.indexOf(":root[data-theme='dark']"))
     // These carry meaning (late, due, success) and must stay readable on the
     // dark surfaces, so each one has its own dark value.
     for (const name of ['--accent', '--bg', '--surface', '--text', '--late', '--due', '--success', '--success-mark-soft']) {

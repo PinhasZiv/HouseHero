@@ -99,7 +99,8 @@ export function useCompletion() {
       // Crediting anyone besides whoever tapped Done changes points and
       // completed-today state for people this hook has no optimistic patch
       // for - a plain reload picks up their fresh balances instead.
-      if (credited.length > 1 || !creditsSelf) void reload()
+      // So does the turn of a task that rotates: the server decides whose is next.
+      if (credited.length > 1 || !creditsSelf || task.rotates) void reload()
       return true
     } catch (cause) {
       patchTask(previousTask)

@@ -55,6 +55,7 @@ export interface FakeTask {
   // Optional for the same reason as the skip fields: newer than most fixtures.
   room?: string | null
   duration_minutes?: number | null
+  rotates?: boolean
 }
 
 export interface FakeReward {
@@ -115,6 +116,7 @@ export interface FakeDb {
     prev_due_date?: string
     /** When it was marked (0016) - defaults to created_at when omitted. */
     logged_at?: string
+    prev_assigned_to?: string | null
   }[]
   taskSkips: {
     id: string
@@ -299,6 +301,13 @@ function applyCompleteTask(
 
   const credited = completedBy && completedBy.length > 0 ? [...new Set(completedBy)] : [FAKE_USER_ID]
   const groupId = credited.length > 1 ? `group-${db.taskCompletions.length + 1}` : null
+  // Mirrors 0028: the turn moves on once the one whose turn it is did it.
+  const prevAssignedTo = task.assigned_to
+  if (task.rotates && !task.is_done && prevAssignedTo && credited.includes(prevAssignedTo)) {
+    const away = new Set(db.pauses.filter((p) => p.user_id && p.ended_on === null).map((p) => p.user_id))
+    const order = [db.profile.id, ...db.otherPeople.map((p) => p.id)].filter((id) => !away.has(id))
+    if (order.length) task.assigned_to = order[(order.indexOf(prevAssignedTo) + 1) % order.length]
+  }
   let firstEvent = null
   for (const userId of credited) {
     const event = {
@@ -312,6 +321,7 @@ function applyCompleteTask(
       logged_at: new Date().toISOString(),
       completion_group: groupId,
       prev_due_date: prevDueDate,
+      prev_assigned_to: prevAssignedTo,
     }
     db.taskCompletions.push(event)
     awardPoints(db, userId, task.points)
@@ -340,6 +350,7 @@ function applyUndoLastCompletion(db: FakeDb, taskId: string) {
 
   // Like undo_last_completion(): the schedule goes back to where it was.
   if (last.prev_due_date) task.due_date = last.prev_due_date
+  if (task.rotates && last.prev_assigned_to) task.assigned_to = last.prev_assigned_to
   task.is_done = false
   task.last_completed_date = null
   task.last_completed_at = null

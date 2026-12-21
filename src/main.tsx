@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import '@fontsource-variable/rubik/wght.css'
+import { startTheme } from './lib/theme'
 import './styles/tokens.css'
 import './styles.css'
 
@@ -18,6 +19,8 @@ if ('serviceWorker' in navigator) {
     window.location.assign(target.href)
   })
 }
+
+startTheme()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -13,6 +13,7 @@ import { useEditTask } from '../state/useEditTask'
 import { isFiltering, matchesFilter, NO_FILTER, SEARCH_FROM_TASKS, type TaskFilter } from '../lib/taskFilter'
 import { TaskCard, completedByLabel } from './TaskCard'
 import { TaskForm, type TaskDraft } from './TaskForm'
+import { assigneeLabel } from '../lib/turns'
 import { TaskHistory } from './TaskHistory'
 import { PlusIcon } from './Icons'
 import { useToast } from './Toast'
@@ -161,10 +162,7 @@ export function TasksScreen() {
   }
 
   function assignedName(task: Task): string | null {
-    if (!task.assigned_to) return null
-    if (task.assigned_to === session?.user.id) return t.task.assignedToYou
-    const person = people.get(task.assigned_to)
-    return t.task.assignedTo(person?.display_name || person?.email || t.task.someoneElse)
+    return assigneeLabel(task, people, session?.user.id ?? null, t)
   }
 
   // Whoever was credited can undo, same as always; so can whoever actually

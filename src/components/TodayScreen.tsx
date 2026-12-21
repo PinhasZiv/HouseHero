@@ -8,6 +8,7 @@ import { useCompletion } from '../state/useCompletion'
 import { useQuickCompletion } from '../state/useQuickCompletion'
 import { useSkip } from '../state/useSkip'
 import { TaskCard, completedByLabel } from './TaskCard'
+import { assigneeLabel } from '../lib/turns'
 import { TaskHistory } from './TaskHistory'
 import { SnoozeSheet } from './SnoozeSheet'
 import { useI18n } from '../lib/i18n'
@@ -266,10 +267,7 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
   }
 
   function assignedName(task: Task): string | null {
-    if (!task.assigned_to) return null
-    if (task.assigned_to === selfId) return t.task.assignedToYou
-    const person = people.get(task.assigned_to)
-    return t.task.assignedTo(person?.display_name || person?.email || t.task.someoneElse)
+    return assigneeLabel(task, people, selfId, t)
   }
 
   // Quick add, without a detour through the Tasks tab - it goes into the

@@ -149,7 +149,7 @@ for (const scheme of ['light', 'dark'] as const) {
       })
     }
 
-    for (const row of ['המרחב והחברים', 'חופשה', 'הזמנת אנשים', 'התראות', 'שפה', 'חשבון']) {
+    for (const row of ['המרחב והחברים', 'חופשה', 'הזמנת אנשים', 'התראות', 'שפה', 'מראה', 'חשבון']) {
       test(`More › ${row} passes WCAG 2.2 AA and has thumb-sized controls`, async ({ page }) => {
         await open(page, '/?tab=more')
         await page.getByRole('button', { name: row }).click()
@@ -199,6 +199,34 @@ for (const scheme of ['light', 'dark'] as const) {
       await open(page, '/?tab=tasks')
       await page.locator('.fab').click()
       await expect(page.locator('.sheet')).toBeVisible()
+      await page.waitForTimeout(300)
+      expect(await axeViolations(page)).toEqual([])
+      expect(await smallTargets(page)).toEqual([])
+    })
+
+    test('the whole-house week and its time-estimates sheet pass WCAG 2.2 AA', async ({ page }) => {
+      const db = household()
+      db.tasks.push(task('t-turns', 'להאכיל את החתול', { interval_days: 1, assigned_to: DANA.id, rotates: true }))
+      await open(page, '/?tab=week', db)
+      await page.getByRole('button', { name: 'כל הבית', exact: true }).click()
+      await expect(page.locator('.week-item', { hasText: 'התור של דנה' }).first()).toBeVisible()
+      expect(await axeViolations(page)).toEqual([])
+      expect(await smallTargets(page)).toEqual([])
+
+      await page.getByRole('button', { name: 'השלמה', exact: true }).click()
+      await page.locator('.duration-list .segment').first().click()
+      await page.waitForTimeout(300)
+      expect(await axeViolations(page)).toEqual([])
+      expect(await smallTargets(page)).toEqual([])
+    })
+
+    test('the form of a task taken in turns passes WCAG 2.2 AA', async ({ page }) => {
+      const db = household()
+      db.tasks = [task('t-turns', 'להאכיל את החתול', { interval_days: 1, assigned_to: FAKE_USER_ID, rotates: true })]
+      await open(page, '/?tab=week', db)
+      await page.locator('.week-item-main').first().click()
+      await page.getByRole('button', { name: 'עריכה', exact: true }).click()
+      await expect(page.getByLabel(/^התור עכשיו של/)).toBeVisible()
       await page.waitForTimeout(300)
       expect(await axeViolations(page)).toEqual([])
       expect(await smallTargets(page)).toEqual([])
