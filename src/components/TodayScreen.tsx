@@ -631,6 +631,14 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
         />
       )}
 
+      {/* Today only marks tasks done; changing one happens under Home. */}
+      <p className="edit-hint muted small">
+        <span>{t.today.editHint}</span>
+        <button type="button" className="btn btn-ghost edit-hint-button" onClick={onManageTasks}>
+          {t.today.editHintButton}
+        </button>
+      </p>
+
       {viewingHistory && <TaskHistory task={viewingHistory} onClose={() => setViewingHistory(null)} />}
 
       {currentSpace && (

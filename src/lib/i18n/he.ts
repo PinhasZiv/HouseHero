@@ -110,6 +110,8 @@ export const he = {
     emptyTitle: 'עוד אין משימות',
     emptyBody: 'מוסיפים את הראשונה, ו-HouseHero יתחיל להזכיר לכולם במרחב.',
     addTask: 'הוספת משימה',
+    editHint: 'כדי לערוך משימה, עוברים ל"הבית" ← "משימות".',
+    editHintButton: 'מעבר למשימות',
     progress: (handled: number, total: number) => `${handled} מתוך ${total} טופלו היום`,
     progressLeft: (n: number) => (n === 1 ? 'עוד אחת ותסגרו את היום' : `עוד ${n} ותסגרו את היום`),
     progressDone: 'כל המשימות של היום טופלו',

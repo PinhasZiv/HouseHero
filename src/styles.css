@@ -1965,3 +1965,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 /* "Every week" on a fixed day */
 .weekday-pick .weekday { width: 44px; height: 44px; }
 .weekday-pick .weekday-any { width: auto; padding-inline: 14px; border-radius: 22px; }
+
+/* Today: where to go to edit a task */
+.edit-hint { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; margin: 18px 0 88px; text-align: center; }
+.edit-hint-button { min-height: 44px; }

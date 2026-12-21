@@ -13,3 +13,4 @@ test-results/
 playwright-report/
 blob-report/
 __pycache__/
+e2e-previews/
