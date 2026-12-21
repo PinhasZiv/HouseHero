@@ -4,8 +4,8 @@ const RADIUS = 22
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS
 
 /**
- * How far along today is, and the household's streak - the top of the Today
- * screen. "Taken care of" counts a skip as well as a completion, the same way
+ * How far along today is, and the household's streak - in Today's
+ * greeting band. "Taken care of" counts a skip as well as a completion, the same way
  * the done section does: a skipped task is settled for the day too.
  */
 export function TodayProgress({ handled, total, streak }: { handled: number; total: number; streak: number | null }) {
@@ -18,7 +18,7 @@ export function TodayProgress({ handled, total, streak }: { handled: number; tot
 
   return (
     <section className="today-progress">
-      <svg className="today-progress-ring" width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
+      <svg className="today-progress-ring" width="48" height="48" viewBox="0 0 56 56" aria-hidden="true">
         <circle cx="28" cy="28" r={RADIUS} fill="none" className="today-progress-track" strokeWidth="7" />
         <circle
           cx="28"

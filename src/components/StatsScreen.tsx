@@ -27,6 +27,7 @@ import {
   type OnTimeRate,
   type StatsRange,
 } from '../lib/stats'
+import { DurationPrompt } from './DurationPrompt'
 import { useApp } from '../state/AppState'
 import { useToast } from './Toast'
 import { ChartIcon, StarIcon } from './Icons'
@@ -446,6 +447,7 @@ export function StatsScreen() {
                 ))}
               </ul>
               <p className="muted small">{t.stats.balanceNote}</p>
+              <DurationPrompt />
             </section>
           )}
 

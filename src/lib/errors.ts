@@ -1,3 +1,6 @@
+import { t } from './i18n'
+import { isNetworkError } from './outbox'
+
 /**
  * Supabase throws plain error objects - PostgrestError, AuthError - rather
  * than Error instances, so `cause instanceof Error` is false for them and
@@ -5,6 +8,8 @@
  * readable `.message` off anything error-shaped instead.
  */
 export function errorMessage(cause: unknown): string {
+  // "TypeError: Failed to fetch" says nothing to the person holding the phone.
+  if (isNetworkError(cause)) return t().errors.offline
   if (cause instanceof Error) return cause.message
   if (
     typeof cause === 'object' &&

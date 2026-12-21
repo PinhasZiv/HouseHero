@@ -59,6 +59,13 @@ describe('pickNext', () => {
     expect(pickNext([c('soon', 'soon', 9), c('a', 'today', 1), c('b', 'late', 2)])?.task.id).toBe('b')
   })
 
+  it('follows the order of the groups on Today, whatever the score', () => {
+    // A daily task that is mine used to outrank one late for days, so the
+    // screen called one task urgent and listed another first.
+    expect(pickNext([c('mine', 'today', 9), c('oven', 'late', 0.6)])?.task.id).toBe('oven')
+    expect(pickNext([c('oven', 'late', 9), c('window', 'now', 0)])?.task.id).toBe('window')
+  })
+
   it('breaks a tie by schedule', () => {
     const early = c('early', 'today', 1, null, { reminder_hour: 8 })
     const later = c('later', 'today', 1, null, { reminder_hour: 20 })

@@ -13,6 +13,8 @@ export function usePause() {
   async function start(spaceId: string, wholeSpace: boolean): Promise<void> {
     try {
       patchPause(await api.startPause(spaceId, wholeSpace))
+      // My turns just passed to whoever is home (0028).
+      if (!wholeSpace) void reload()
       toast.show(wholeSpace ? t.vacation.startedSpace : t.vacation.started)
     } catch (cause) {
       toast.showError(cause)

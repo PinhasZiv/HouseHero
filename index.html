@@ -5,14 +5,28 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>HouseHero — משימות ותגמולים לבית</title>
     <meta name="description" content="ניהול משימות בית משותף עם נקודות ותגמולים." />
-    <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="icon" href="./icons/icon-192.png" />
-    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-    <meta name="theme-color" content="#5b4fc4" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#100e1f" media="(prefers-color-scheme: dark)" />
+    <link rel="manifest" href="./manifest.webmanifest?v=2" />
+    <link rel="icon" href="./icons/icon-192.png?v=2" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png?v=2" />
+    <meta name="theme-color" content="#faf7f2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#14172b" media="(prefers-color-scheme: dark)" />
     <meta name="mobile-web-app-capable" content="yes" />
   </head>
   <body>
+    <script>
+      // The chosen light or dark theme, before the first paint, so a dark
+      // screen never flashes white. Kept in step by src/lib/theme.ts.
+      ;(function () {
+        var choice = null
+        try {
+          choice = localStorage.getItem('househero.theme')
+        } catch (error) {
+          // Storage blocked: follow the phone.
+        }
+        var dark = choice === 'dark' || (choice !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
+      })()
+    </script>
     <script>
       // Applies the saved language before the first paint. Without this the
       // page renders in the markup's direction and then flips once React

@@ -184,6 +184,9 @@ button { font: inherit; cursor: pointer; }
   align-items: center;
   gap: 8px;
   font-weight: 650;
+  /* As tall as the points chip, so the bar keeps its height on Rewards,
+     where the chip steps aside. */
+  min-height: 44px;
   letter-spacing: -0.01em;
   direction: ltr;
 }
@@ -402,17 +405,13 @@ button { font: inherit; cursor: pointer; }
    it, so the card's heading would only repeat it. */
 .subpage-single > .card > h3:first-child { display: none; }
 
-/* Today's progress and the household's streak, above the lists. */
+/* Today's progress and the household's streak - part of the greeting band,
+   not a card of its own, so the list starts high on the screen. */
 .today-progress {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin: -4px 0 18px;
-  padding: 12px 14px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  gap: 12px;
+  margin-top: 8px;
 }
 .today-progress-ring { flex: none; }
 .today-progress-track { stroke: var(--surface-2); }
@@ -652,7 +651,7 @@ button { font: inherit; cursor: pointer; }
 
 /* Without a mark between them the facts run into one another in Hebrew, where
    there are no capitals to signal where the next one starts. */
-.task-meta > * + *::before {
+.task-meta > * + *:not(.badge, .chip)::before {
   content: '· ';
   opacity: 0.55;
 }
@@ -660,6 +659,19 @@ button { font: inherit; cursor: pointer; }
 .task-meta-time {
   font-variant-numeric: tabular-nums;
   unicode-bidi: isolate;
+}
+
+/* A filled badge or chip already stands apart from what follows it. */
+.task-meta > .badge + *::before,
+.task-meta > .chip + *::before { content: none !important; }
+
+.task-points {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--gold);
+  font-weight: 650;
+  white-space: nowrap;
 }
 
 /* The one schedule fact the card keeps: how long until the next time. */
@@ -1048,7 +1060,7 @@ button { font: inherit; cursor: pointer; }
 .suggestion p { margin: 0; }
 .suggestion-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 
-/* Today's one idea a day: a quiet card under the progress ring. */
+/* Today's one idea a day: a quiet card under what is waiting. */
 .today-suggestion { padding-block: 12px 4px; }
 .today-suggestion-title { margin: 0; font-size: 0.95rem; color: var(--text-muted); font-weight: 600; }
 
@@ -1725,10 +1737,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 }
 
 .plant-checkbox-circle {
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  border: 2px solid var(--border);
+  border: 2px solid var(--text-muted);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1821,9 +1833,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 /* A second toast action ("Who else?") sits right after the first. */
 .toast-action-next { margin-inline-start: 14px; }
 
-/* Today's greeting, above the title, and the one most urgent thing under it. */
+/* Today's greeting, above the title. */
 .today-greeting { margin: 0 0 2px; color: var(--text-muted); font-size: 0.9rem; }
-.today-urgent { margin: 4px 0 0; color: var(--late); font-weight: 600; font-size: 0.9rem; }
 
 /* The day just got closed: a centred card, gone by itself. Taps anywhere
    but the card go straight through - the toast's Undo underneath stays
@@ -1894,8 +1905,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 /* Stage 3, "a living home": a band at the top of Today in the colour of the
    hour, and small drawings for the empty moments. */
 .today-hero {
-  margin: -16px -16px 18px;
-  padding: 22px 16px 14px;
+  margin: -16px -16px 10px;
+  padding: 14px 16px 10px;
   border-radius: 0 0 var(--radius) var(--radius);
   background: linear-gradient(180deg, var(--phase-from), var(--phase-to));
 }
@@ -1915,7 +1926,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 /* Stage 4a: the task to do next, and "I have X minutes". */
 .task-card.task-next { box-shadow: var(--shadow), 0 0 0 2px var(--accent-bright); }
 .badge-next { background: var(--accent); color: var(--on-accent); }
-.minutes-picker { margin: -6px 0 18px; display: grid; gap: 10px; }
+.minutes-picker { margin: 0 0 18px; display: grid; gap: 10px; }
 .minutes-picker .chip-row { align-items: center; }
 .minutes-label { color: var(--text-muted); font-size: 0.9rem; }
 .minutes-plan { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); }
@@ -1932,7 +1943,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .week-day { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); }
 .week-day-heavy { border-color: var(--due); }
 .week-day-droppable { outline: 2px dashed var(--border); outline-offset: 2px; }
-.week-day-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: 1rem; }
+.week-day-head { display: flex; align-items: center; gap: 4px; margin: -6px 0 0; }
+.week-day-title { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 8px; margin: 0; font-size: 1rem; }
+.week-add { flex: none; width: 44px; height: 44px; margin-inline-end: -10px; border: 0; }
+.week-owner { margin-top: 12px; }
 .week-load { color: var(--text-muted); font-size: 0.86rem; font-weight: 500; }
 .week-load-heavy { color: var(--due); font-weight: 600; }
 .week-empty { margin: 0; font-size: 0.9rem; }
@@ -1940,12 +1954,28 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .week-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; border-top: 1px solid var(--border); }
 .week-item:first-child { border-top: 0; }
 .week-item-movable { cursor: grab; }
-.week-item-name { min-width: 0; }
+.week-item .task-checkbox { width: 44px; height: 44px; margin-inline-start: -7px; }
+.week-item-main { flex: 1; min-width: 0; min-height: 44px; display: grid; align-content: center; gap: 1px; padding: 6px 0; border: 0; background: none; color: var(--text); font: inherit; text-align: start; }
+.week-item-name { min-width: 0; overflow-wrap: break-word; unicode-bidi: plaintext; text-align: start; }
+.week-item-meta { display: flex; flex-wrap: wrap; gap: 0 8px; color: var(--text-muted); font-size: 0.82rem; }
+.week-item-late { color: var(--late); font-weight: 600; }
 .week-move { margin: 0; min-height: 44px; min-width: 44px; padding: 0 8px; }
 .week-repeat { font-size: 0.86rem; }
 .week-move-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 8px 0; }
-@media (min-width: 900px) {
-  .week-board { grid-template-columns: repeat(7, 1fr); }
+/* Seven days side by side need more room than the app's phone-wide column,
+   so on a wide screen the board steps out of it, centred. */
+@media (min-width: 1100px) {
+  .week-board {
+    --board: min(1240px, 100vw - 48px);
+    width: var(--board);
+    margin-inline: calc(50% - var(--board) / 2);
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .week-day { padding: 12px 10px; }
+  .week-item { flex-wrap: wrap; gap: 0 4px; padding-bottom: 4px; }
+  .week-item-main { flex-basis: 60%; }
+  .week-move, .week-repeat { margin-inline-start: auto; }
 }
 
 /* Stage 4c: spreading a heavy week. */
@@ -1953,6 +1983,12 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .spread-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; }
 .spread-row { display: grid; gap: 2px; }
 .spread-name { font-weight: 600; }
+.duration-prompt { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin: 8px 0 0; color: var(--text-muted); font-size: 0.9rem; }
+.duration-prompt .link-button { margin: 0; min-height: 44px; min-width: 44px; }
+.duration-list { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 14px; }
+.duration-list li { display: grid; gap: 6px; }
+.duration-name { font-weight: 600; unicode-bidi: plaintext; text-align: start; }
+.duration-progress { flex: 1; align-self: center; }
 .lighter-day { display: block; min-height: 44px; text-align: start; }
 
 /* Shared rewards (stage 6c) */
@@ -1963,5 +1999,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .history-shares { display: inline; }
 
 /* "Every week" on a fixed day */
+/* "Any day" on its own line, then the whole week on one. */
+.weekday-pick .weekday-row { justify-content: space-between; gap: 6px 2px; }
 .weekday-pick .weekday { width: 44px; height: 44px; }
-.weekday-pick .weekday-any { width: auto; padding-inline: 14px; border-radius: 22px; }
+.weekday-pick .weekday-any { flex: 1 0 100%; border-radius: 22px; }

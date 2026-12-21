@@ -49,3 +49,28 @@ test('a task on Today can be edited from its card, without leaving Today', async
   await expect(page.locator('.task-card', { hasText: 'ניקוי שירותים ומקלחת' })).toBeVisible()
   await expect(page.locator('.tab-bar').getByRole('button', { name: 'היום' })).toHaveAttribute('aria-current', 'page')
 })
+
+test('editing on Today keeps the task in its own space, whichever is selected', async ({ page }) => {
+  const OTHER = '44444444-4444-4444-8444-444444444444'
+  await seedSession(page)
+  await page.addInitScript((id) => {
+    window.localStorage.setItem('househero.language', 'he')
+    window.localStorage.setItem('househero.currentSpace', id)
+  }, OTHER)
+  const db = makeFakeDb({ tasks: [task('t1', 'ניקוי שירותים', 0)] })
+  db.spaces.push({ ...db.spaces[0], id: OTHER, name: 'אצל ההורים' })
+  await installSupabaseMock(page, db)
+  await page.goto('/')
+
+  await page.getByRole('button', { name: 'פעולות נוספות: ניקוי שירותים' }).click()
+  const members = page.waitForRequest((request) => request.url().includes('/space_members'))
+  await page.getByRole('button', { name: 'עריכת ניקוי שירותים' }).click()
+  // Whoever it can be assigned to comes from the task's space too.
+  expect((await members).url()).toContain(FAKE_SPACE_ID)
+  const form = page.getByRole('dialog', { name: 'עריכת משימה' })
+  await form.locator('#task-title').fill('ניקוי שירותים ומקלחת')
+  await form.getByRole('button', { name: 'שמירה', exact: true }).click()
+
+  await expect.poll(() => db.tasks[0].title).toBe('ניקוי שירותים ומקלחת')
+  expect(db.tasks[0].space_id).toBe(FAKE_SPACE_ID)
+})

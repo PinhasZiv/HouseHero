@@ -5,9 +5,9 @@
  *   2. Open (or focus) the app on the "due today" list when that notification
  *      is tapped.
  *
- * Caching is deliberately modest. The app is useless without the network
- * anyway, so the cache exists to make a warm start instant, not to fake an
- * offline mode that would show stale task state.
+ * Caching is deliberately modest: the app's own files only, for a warm start
+ * and for opening with no connection. The data for that is the app's business
+ * (src/lib/snapshot.ts), which says on screen when it is not current.
  */
 
 // Stamped with a hash of the build at build time (scripts/swVersion.ts), so
@@ -194,7 +194,7 @@ self.addEventListener('push', (event) => {
     // A stable tag replaces today's earlier notification instead of stacking.
     tag: payload.tag || 'househero',
     renotify: true,
-    icon: `${SCOPE_PATH}icons/icon-192.png`,
+    icon: `${SCOPE_PATH}icons/icon-192.png?v=2`,
     badge: `${SCOPE_PATH}icons/badge-96.png`,
     // A task reminder should survive a glance at the phone; it stays until
     // it is dealt with.
@@ -254,7 +254,7 @@ async function markDone(data) {
     tag: data.tag,
     silent: true,
     requireInteraction: false,
-    icon: `${SCOPE_PATH}icons/icon-192.png`,
+    icon: `${SCOPE_PATH}icons/icon-192.png?v=2`,
     badge: `${SCOPE_PATH}icons/badge-96.png`,
     data: { url: data.url },
   })

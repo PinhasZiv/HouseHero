@@ -6,6 +6,7 @@ import { useI18n } from '../lib/i18n'
 import { useDialog } from '../lib/useDialog'
 import type { EndCondition, RecurrenceMode, TaskType } from '../lib/taskDue'
 import type { Member, ReminderPolicy, ReminderPolicyMode, Task } from '../lib/types'
+import { useApp } from '../state/AppState'
 import { ConfirmSheet } from './ConfirmSheet'
 import { DURATION_PRESETS, pointsForDuration } from '../lib/duration'
 import { applyCadence, cadenceOf, CADENCE_CHOICES, dueForWeekday, hasAdvancedValues, weeklyDayOf, type CadenceChoice } from '../lib/taskFormModel'
@@ -26,6 +27,8 @@ export interface TaskDraft {
   reminderMinute: number
   dueDate: string
   assignedTo: string
+  /** Taken in turns, starting with assignedTo. */
+  rotates: boolean
   /** Only meaningful when taskType is 'time_limited'. */
   startsAt: string | null
   expiresAt: string | null
@@ -47,10 +50,15 @@ interface TaskFormProps {
   /** Only offered while editing - reopens the form as a new task pre-filled
    *  from the saved version of this one (any unsaved edits are dropped). */
   onDuplicate?: () => void
+  /** The first due date of a new task added from a particular day. */
+  initialDue?: string
   /** For a new every-X-days task: the lightest first day for that interval
    *  (lib/planner.ts), offered as a one-tap change, never applied alone. */
   suggestFirstDue?: (intervalDays: number) => string
 }
+
+/** The assignee picker's value for "in turns" - no user id looks like it. */
+const TURNS = 'turns'
 
 const INTERVAL_PRESETS = [1, 7, 14, 30]
 const REMINDER_MINUTE_PRESETS = [15, 30, 60]
@@ -83,8 +91,10 @@ export function TaskForm({
   onDelete,
   onDuplicate,
   suggestFirstDue,
+  initialDue,
 }: TaskFormProps) {
   const { t, language } = useI18n()
+  const { session } = useApp()
   const source = existing ?? duplicateFrom
 
   const [title, setTitle] = useState(source?.title ?? '')
@@ -121,9 +131,10 @@ export function TaskForm({
   // when adding one in the moment. A copy of an overdue or finished task
   // would otherwise be born already late.
   const [dueDate, setDueDate] = useState(
-    duplicateFrom && duplicateFrom.due_date < today ? today : (source?.due_date ?? today),
+    duplicateFrom && duplicateFrom.due_date < today ? today : (source?.due_date ?? initialDue ?? today),
   )
   const [assignedTo, setAssignedTo] = useState(source?.assigned_to ?? '')
+  const [rotates, setRotates] = useState(Boolean(source?.rotates && source.assigned_to))
   const [startsAt, setStartsAt] = useState(() => toLocalInput(source?.starts_at ?? null) || defaultWindowStart())
   const [expiresAt, setExpiresAt] = useState(() => toLocalInput(source?.expires_at ?? null) || defaultWindowEnd())
   const [reminderMode, setReminderMode] = useState<ReminderPolicyMode>(
@@ -188,6 +199,19 @@ export function TaskForm({
     setDueDate((current) => dueForWeekday(today, current, day))
   }
 
+  // "In turns" is one more answer to "whose is it": it needs somebody to
+  // start, which is whoever already had the task, or the person adding it.
+  const inTurns = rotates && taskType === 'recurring'
+  function chooseAssignee(value: string) {
+    if (value !== TURNS) {
+      setRotates(false)
+      setAssignedTo(value)
+      return
+    }
+    setRotates(true)
+    if (!assignedTo) setAssignedTo(session?.user.id ?? members[0]?.user_id ?? '')
+  }
+
   function applyTemplate(template: TaskTemplate) {
     setTitle(templateTitle(template, language))
     setTaskType('recurring')
@@ -200,7 +224,7 @@ export function TaskForm({
   }
 
   const lighterDay =
-    !source && suggestFirstDue && taskType === 'recurring' && recurrenceMode === 'interval' && intervalDays >= 1
+    !source && !initialDue && suggestFirstDue && taskType === 'recurring' && recurrenceMode === 'interval' && intervalDays >= 1
       ? (() => {
           const day = suggestFirstDue(intervalDays)
           return day !== dueDate ? day : null
@@ -289,6 +313,7 @@ export function TaskForm({
         reminderMinute,
         dueDate,
         assignedTo,
+        rotates: inTurns,
         startsAt: taskType === 'time_limited' ? new Date(startsAt).toISOString() : null,
         expiresAt: taskType === 'time_limited' ? new Date(expiresAt).toISOString() : null,
         reminderPolicy,
@@ -300,12 +325,19 @@ export function TaskForm({
     }
   }
 
+  const memberOptions = members.map((member) => (
+    <option key={member.user_id} value={member.user_id}>
+      {member.profile?.display_name || member.profile?.email || t.space.memberFallback}
+    </option>
+  ))
+
   return (
     <>
     <div className="sheet-backdrop" onClick={onCancel} role="presentation">
       <div className="sheet" {...dialogProps} onClick={(event) => event.stopPropagation()}>
         <form className="sheet-form" onSubmit={save}>
           <h2 id={titleId}>{existing ? t.taskForm.titleEdit : t.taskForm.titleNew}</h2>
+          {!source && initialDue && <p className="screen-subtitle">{t.taskForm.startsOn(formatDate(dueDate, language))}</p>}
 
           <label className="field">
             <span>{t.taskForm.name}</span>
@@ -753,14 +785,20 @@ export function TaskForm({
             {members.length > 1 && (
               <label className="field">
                 <span>{t.taskForm.assignedTo}</span>
-                <select value={assignedTo} onChange={(event) => setAssignedTo(event.target.value)}>
+                <select value={inTurns ? TURNS : assignedTo} onChange={(event) => chooseAssignee(event.target.value)}>
                   <option value="">{t.common.everyone}</option>
-                  {members.map((member) => (
-                    <option key={member.user_id} value={member.user_id}>
-                      {member.profile?.display_name || member.profile?.email || t.space.memberFallback}
-                    </option>
-                  ))}
+                  {taskType === 'recurring' && <option value={TURNS}>{t.taskForm.inTurns}</option>}
+                  {memberOptions}
                 </select>
+              </label>
+            )}
+            {members.length > 1 && inTurns && (
+              <label className="field">
+                <span>{t.taskForm.turnNow}</span>
+                <select value={assignedTo} onChange={(event) => setAssignedTo(event.target.value)}>
+                  {memberOptions}
+                </select>
+                <small>{t.taskForm.turnsHint}</small>
               </label>
             )}
 

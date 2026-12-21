@@ -85,14 +85,12 @@ export const en: Strings = {
     reminderMoved: (title: string, time: string) => `"${title}" will now remind you at ${time}`,
     minutesDone: 'Done',
     minutesDoneAria: (name: string) => `Done now: ${name}`,
-    mostUrgent: (title: string) => `Most urgent: ${title}`,
     dayClosedTitle: 'You closed the day',
     dayClosedBody: 'Everything that was on today is taken care of.',
     dayClosedDismiss: 'Close',
     titleActive: 'Today',
     titleDone: 'All done',
     needsAction: (n: number) => `${tasksWord(n, 'en')} ${n === 1 ? 'needs' : 'need'} action`,
-    allDone: 'Everything due today has been completed.',
     nothingDue: 'Nothing is due today.',
     groupActive: 'Relevant right now',
     groupStartingToday: 'Later today',
@@ -133,6 +131,8 @@ export const en: Strings = {
     someoneElse: 'someone else',
     assignedTo: (who: string) => `assigned to ${who}`,
     assignedToYou: 'assigned to you',
+    turnOf: (who: string) => `${who}'s turn`,
+    turnYours: 'your turn',
     unwaterAria: (name: string) => `Undo completing ${name}`,
     completionUndone: (name: string) => `Undid completing ${name}.`,
     snoozeAria: (name: string) => `Snooze the reminder for ${name}`,
@@ -306,6 +306,10 @@ export const en: Strings = {
     dueDate: 'Due date',
     firstDueDate: 'First due date',
     assignedTo: 'Assigned to',
+    inTurns: 'In turns',
+    turnNow: 'Whose turn now',
+    turnsHint: "Each time it is done, the turn passes on. If someone else does it instead, the turn stays.",
+    startsOn: (day: string) => `Starts ${day}`,
     add: 'Add task',
     delete: 'Delete this task',
     duplicate: 'Duplicate this task',
@@ -323,6 +327,23 @@ export const en: Strings = {
     errorFinalReminder: 'The final reminder must be between 1 and 1440 minutes before the end.',
   },
 
+  offline: {
+    banner: (n: number) => (n === 1 ? 'No connection. 1 completion is saved here and will be sent.' : `No connection. ${n} completions are saved here and will be sent.`),
+    queued: (name: string) => `${name} marked done. It will be sent once you're back online.`,
+    already: (name: string) => `${name} was already marked done meanwhile.`,
+    rejected: (name: string) => `Couldn't save "${name}".`,
+  },
+
+  durations: {
+    prompt: (n: number) => (n === 1 ? '1 task has no time estimate' : `${n} tasks have no time estimate`),
+    action: 'Fill in',
+    title: 'How long does each task take?',
+    body: 'A rough guess is enough. It feeds the week\'s load, "I have a few minutes" and the house balance. Points stay as they are.',
+    optionAria: (name: string, time: string) => `${name}: ${time}`,
+    progress: (done: number, total: number) => `${done} of ${total} filled in`,
+    done: 'Done',
+  },
+
   week: {
     spread: 'Spread the load',
     spreadTitle: 'A lighter week',
@@ -333,6 +354,11 @@ export const en: Strings = {
     spreadDone: (n: number) => (n === 1 ? '1 task moved.' : `${n} tasks moved.`),
     title: 'This week',
     subtitle: "What's waiting each day, by each task's rhythm.",
+    ownerAria: 'Whose tasks to show',
+    ownerMine: 'Mine and shared',
+    ownerAll: 'Whole house',
+    addAria: (day: string) => `Add a task on ${day}`,
+    late: 'late',
     dayAria: (day: string, n: number) => `${day}: ${n === 0 ? 'no tasks' : n === 1 ? '1 task' : `${n} tasks`}`,
     load: (minutes: number) => `about ${minutes} min`,
     heavy: (minutes: number) => `busy · about ${minutes} min`,
@@ -675,6 +701,9 @@ export const en: Strings = {
       unconfigured:
         'The app was built without a notification key, so reminders cannot be delivered. See SETUP.md.',
     },
+    appearance: 'Appearance',
+    appearanceBody: 'Kept on this device only. "Same as device" changes along with your phone.',
+    themes: { system: 'Same as device', light: 'Light', dark: 'Dark' },
     language: 'Language',
     languageBody: 'Changes the interface and the wording of notifications sent to you. Only for you - everyone else keeps their own.',
     test: {
@@ -800,10 +829,12 @@ export const en: Strings = {
   },
 
   errors: {
+    offline: 'No internet connection. Try again once you are back online.',
     noSuchCode: 'No space with that code. Check the letters and try again.',
     lastOwner:
       'You are the only owner of this space and there are other members in it. You can delete it for everyone, but not leave it without an owner.',
     notYourCompletion: 'Only the person who completed it can undo this.',
+    alreadyCompleted: 'This task was already marked as done.',
     notYourSkip: 'Only the person who skipped it can undo this.',
   },
 

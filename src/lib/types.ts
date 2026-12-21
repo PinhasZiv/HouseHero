@@ -84,6 +84,9 @@ export interface Task {
    *  because the columns are newer than most test fixtures; the database
    *  always returns them, as null until someone picks a value. */
   duration_minutes?: number | null
+  /** Taken in turns (0028): completing it hands assigned_to to the next
+   *  member. Missing only before that migration. */
+  rotates?: boolean
 }
 
 export type ReminderPolicyMode = 'none' | 'start_only' | 'interval' | 'daily'

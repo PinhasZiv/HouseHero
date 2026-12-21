@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { LANGUAGE_NAMES, useI18n } from '../lib/i18n'
 import { personalPause, spacePause } from '../lib/pauses'
+import { readThemeChoice } from '../lib/theme'
 import { useBackClose } from '../lib/useDialog'
 import { useApp } from '../state/AppState'
 import { SettingsScreen, type SettingsPart } from './SettingsScreen'
@@ -12,7 +13,7 @@ import { formatTime } from '../lib/format'
 type Section = SpacePart | SettingsPart | 'plants'
 
 const SPACE_PARTS: SpacePart[] = ['space', 'vacation', 'invite']
-const SETTINGS_PARTS: SettingsPart[] = ['notifications', 'language', 'account']
+const SETTINGS_PARTS: SettingsPart[] = ['notifications', 'language', 'appearance', 'account']
 
 /**
  * The space's management and the app's settings: a short list, each row
@@ -37,6 +38,7 @@ export function MoreScreen() {
     invite: t.space.inviteTitle,
     notifications: t.settings.notifications,
     language: t.settings.language,
+    appearance: t.settings.appearance,
     account: t.settings.account,
     plants: t.plants.settings.title,
   }
@@ -45,6 +47,7 @@ export function MoreScreen() {
     vacation: onVacation ? t.more.vacationOn : t.more.vacationOff,
     invite: currentSpace?.invite_code,
     language: LANGUAGE_NAMES[language],
+    appearance: t.settings.themes[readThemeChoice()],
     account: profile?.email ?? undefined,
     plants: profile ? formatTime(profile.plant_reminder_hour ?? 19, profile.plant_reminder_minute ?? 0) : undefined,
   }

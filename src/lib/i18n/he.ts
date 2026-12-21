@@ -87,14 +87,12 @@ export const he = {
     reminderMoved: (title: string, time: string) => `"${title}" תזכיר מעכשיו ב-${time}`,
     minutesDone: 'בוצע',
     minutesDoneAria: (name: string) => `בוצע עכשיו: ${name}`,
-    mostUrgent: (title: string) => `הכי דחוף: ${title}`,
     dayClosedTitle: 'סגרתם את היום',
     dayClosedBody: 'כל מה שהיה להיום טופל.',
     dayClosedDismiss: 'סגירה',
     titleActive: 'היום',
     titleDone: 'הכול בוצע',
     needsAction: (n: number) => `${tasksWord(n, 'he')} ${n === 1 ? 'ממתינה' : 'ממתינות'}`,
-    allDone: 'כל המשימות שהיו להיום כבר בוצעו.',
     nothingDue: 'אין משימות להיום.',
     groupActive: 'רלוונטי עכשיו',
     groupStartingToday: 'בהמשך היום',
@@ -136,6 +134,8 @@ export const he = {
     someoneElse: 'מישהו אחר',
     assignedTo: (who: string) => `שייכת ל${who}`,
     assignedToYou: 'שייכת אליך',
+    turnOf: (who: string) => `התור של ${who}`,
+    turnYours: 'התור שלך',
     unwaterAria: (name: string) => `ביטול הביצוע של ${name}`,
     completionUndone: (name: string) => `בוטל הביצוע של ${name}.`,
     snoozeAria: (name: string) => `השהיית התזכורת של ${name}`,
@@ -311,6 +311,10 @@ export const he = {
     dueDate: 'תאריך יעד',
     firstDueDate: 'תאריך היעד הראשון',
     assignedTo: 'שייכת ל',
+    inTurns: 'בתורות',
+    turnNow: 'התור עכשיו של',
+    turnsHint: 'אחרי כל ביצוע התור עובר הלאה. אם מישהו אחר עשה במקום, התור נשאר.',
+    startsOn: (day: string) => `מתחילה ב${day}`,
     add: 'הוספת משימה',
     delete: 'מחיקת המשימה',
     duplicate: 'שכפול המשימה',
@@ -328,6 +332,23 @@ export const he = {
     errorFinalReminder: 'התזכורת האחרונה צריכה להיות בין דקה ל-1440 דקות לפני הסיום.',
   },
 
+  offline: {
+    banner: (n: number) => (n === 1 ? 'אין חיבור. ביצוע אחד שמור כאן ויישלח כשיחזור.' : `אין חיבור. ${n} ביצועים שמורים כאן ויישלחו כשיחזור.`),
+    queued: (name: string) => `${name} סומנה. יישלח כשיחזור החיבור.`,
+    already: (name: string) => `${name} כבר סומנה בינתיים כבוצעה.`,
+    rejected: (name: string) => `לא הצלחתי לשמור את "${name}".`,
+  },
+
+  durations: {
+    prompt: (n: number) => (n === 1 ? 'למשימה אחת אין הערכת זמן' : `ל-${n} משימות אין הערכת זמן`),
+    action: 'השלמה',
+    title: 'כמה זמן לוקחת כל משימה?',
+    body: 'הערכה גסה מספיקה. היא משמשת לעומס בשבוע, ל"יש לי כמה דקות" ולמאזן הבית. הניקוד לא משתנה.',
+    optionAria: (name: string, time: string) => `${name}: ${time}`,
+    progress: (done: number, total: number) => `${done} מתוך ${total} הושלמו`,
+    done: 'סיום',
+  },
+
   week: {
     spread: 'לפזר את העומס',
     spreadTitle: 'הצעה לפיזור השבוע',
@@ -338,6 +359,11 @@ export const he = {
     spreadDone: (n: number) => (n === 1 ? 'משימה אחת הוזזה.' : `${n} משימות הוזזו.`),
     title: 'השבוע',
     subtitle: 'מה מחכה בכל יום, לפי הקצב של כל משימה.',
+    ownerAria: 'של מי להציג',
+    ownerMine: 'שלי ומשותפות',
+    ownerAll: 'כל הבית',
+    addAria: (day: string) => `הוספת משימה ל${day}`,
+    late: 'באיחור',
     dayAria: (day: string, n: number) => `${day}: ${n === 0 ? 'אין משימות' : n === 1 ? 'משימה אחת' : `${n} משימות`}`,
     load: (minutes: number) => `כ-${minutes} דק'`,
     heavy: (minutes: number) => `עמוס · כ-${minutes} דק'`,
@@ -680,6 +706,9 @@ export const he = {
       unsupported: 'הדפדפן הזה לא תומך בהתראות. באנדרואיד כדאי Chrome, Edge או Firefox.',
       unconfigured: 'האפליקציה נבנתה בלי מפתח התראות, ולכן אי אפשר לשלוח אותן. ראה SETUP.md.',
     },
+    appearance: 'מראה',
+    appearanceBody: 'נשמר במכשיר הזה בלבד. "לפי המכשיר" מתחלף יחד עם הטלפון.',
+    themes: { system: 'לפי המכשיר', light: 'בהיר', dark: 'כהה' },
     language: 'שפה',
     languageBody: 'משנה את הממשק ואת נוסח ההתראות שנשלחות אליך. רק בשבילך — לכל אחד יש בחירה משלו.',
     test: {
@@ -805,10 +834,12 @@ export const he = {
   },
 
   errors: {
+    offline: 'אין חיבור לאינטרנט. כדאי לנסות שוב כשיחזור.',
     noSuchCode: 'אין מרחב עם הקוד הזה. כדאי לבדוק את האותיות ולנסות שוב.',
     lastOwner:
       'המרחב הזה מנוהל רק על ידך ויש בו עוד חברים. אפשר למחוק אותו לכולם, אבל לא לצאת ולהשאיר אותו בלי מנהל.',
     notYourCompletion: 'רק מי שביצע את המשימה יכול לבטל את זה.',
+    alreadyCompleted: 'המשימה הזאת כבר סומנה כבוצעה.',
     notYourSkip: 'רק מי שדילג על המשימה יכול לבטל את זה.',
   },
 

@@ -361,3 +361,27 @@ test.describe('completing a task', () => {
     expect(db.taskCompletions[0].completed_on).toBe(isoDaysFromToday(-1))
   })
 })
+
+test('a task someone else just finished is not credited a second time', async ({ page }) => {
+  const db = makeFakeDb({
+    tasks: [{ ...baseTask({ id: 'dish', title: 'לפרוק מדיח', points: 10 }), task_type: 'recurring', recurrence_mode: 'interval', interval_days: 1 }],
+    otherPeople: [{ id: OTHER_ID, display_name: 'דנה', avatar_url: null, email: null, lifetime_points: 10, spendable_points: 10 }],
+  })
+  await seed(page, db)
+  await page.goto('/')
+  const done = page.getByRole('button', { name: 'סימון לפרוק מדיח כבוצעה' })
+  await expect(done).toBeVisible()
+
+  // Dana ticks it off on another phone, and this screen has not heard yet.
+  Object.assign(db.tasks[0], {
+    last_completed_date: isoDaysFromToday(0), last_completed_at: new Date().toISOString(),
+    last_completed_by: [OTHER_ID], last_completed_actor: OTHER_ID, due_date: isoDaysFromToday(1),
+  })
+  await done.click()
+
+  await expect(page.locator('.toast')).toContainText('המשימה הזאת כבר סומנה כבוצעה.')
+  expect(db.taskCompletions).toHaveLength(0)
+  expect(db.profile.lifetime_points).toBe(0)
+  // And the screen catches up: the task moves to "done today", as Dana's.
+  await expect(page.locator('.completed-group')).toContainText('בוצעו היום (1)')
+})

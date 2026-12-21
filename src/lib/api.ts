@@ -1,6 +1,7 @@
 import { t } from './i18n'
 import { COLD_START_RETRY_DELAYS_MS, withRetry } from './retry'
 import { supabase } from './supabase'
+import type { CompleteOp } from './outbox'
 import type {
   Member,
   Profile,
@@ -194,6 +195,8 @@ export interface NewTask {
    *  TasksScreen.tsx for where this gets computed. */
   alreadyFinished?: boolean
   durationMinutes?: number | null
+  /** Taken in turns; assignedTo is then whose turn it is now. */
+  rotates?: boolean
 }
 
 function taskInsertPayload(task: NewTask) {
@@ -220,6 +223,7 @@ function taskInsertPayload(task: NewTask) {
     reminder_minute: isTimeLimited ? new Date(task.startsAt ?? task.dueDate).getUTCMinutes() : task.reminderMinute,
     due_date: isTimeLimited ? (task.expiresAt ?? task.dueDate).slice(0, 10) : task.dueDate,
     assigned_to: task.assignedTo || null,
+    rotates: task.taskType === 'recurring' && Boolean(task.assignedTo) && Boolean(task.rotates),
     starts_at: isTimeLimited ? (task.startsAt ?? null) : null,
     expires_at: isTimeLimited ? (task.expiresAt ?? null) : null,
     reminder_policy: isTimeLimited ? (task.reminderPolicy ?? null) : null,
@@ -324,7 +328,11 @@ export async function completeTask(
       ...(choice.completedAt ? { p_completed_at: choice.completedAt } : {}),
     })
     .single()
-  if (error) throw error
+  if (error) {
+    // Someone else got there first, and this screen had not caught up yet.
+    const alreadyDone = error.message.includes('already_completed') || error.message.includes('already_done')
+    throw alreadyDone ? new Error(t().errors.alreadyCompleted) : error
+  }
   return data as TaskCompletion
 }
 
@@ -675,6 +683,18 @@ export async function updateTaskReminderTime(taskId: string, hour: number, minut
   return data as Task
 }
 
+/** Sets about how long a task takes, for everyone in the space - or clears it. */
+export async function updateTaskDuration(taskId: string, minutes: number | null): Promise<Task> {
+  const { data, error } = await supabase
+    .from('tasks')
+    .update({ duration_minutes: minutes })
+    .eq('id', taskId)
+    .select()
+    .single()
+  if (error) throw error
+  return data as Task
+}
+
 export async function updateTaskInterval(taskId: string, intervalDays: number, dueDate: string): Promise<Task> {
   const { data, error } = await supabase
     .from('tasks')
@@ -698,4 +718,16 @@ export async function fetchStatsCompletions(spaceId: string): Promise<StatsCompl
     .limit(1000)
   if (error) throw error
   return (data ?? []) as unknown as StatsCompletion[]
+}
+
+/** Sends a completion that waited on the phone. Safe to send twice, since the
+ *  answer to the first time may have been lost - see 0029_offline_completions. */
+export async function sendQueued(op: CompleteOp): Promise<void> {
+  const { error } = await supabase.rpc('complete_task_queued', {
+    p_task: op.taskId,
+    p_today: op.completedOn,
+    p_completed_by: op.userIds,
+    p_completed_at: op.completedAt,
+  })
+  if (error) throw error
 }

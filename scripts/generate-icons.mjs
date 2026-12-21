@@ -59,7 +59,8 @@ function encodePng(width, height, rgba) {
   ])
 }
 
-const PURPLE = [91, 79, 196]
+// --accent in src/styles/tokens.css: the icon matches the app it opens.
+const BRAND = [180, 72, 47]
 const WHITE = [255, 255, 255]
 
 function mix(base, over, alpha) {
@@ -138,7 +139,7 @@ function render(size, { maskable }) {
 
       const at = (y * size + x) * 4
       const bgAlpha = inside / 9
-      const [r, g, b] = mix(PURPLE, WHITE, mark / 9)
+      const [r, g, b] = mix(BRAND, WHITE, mark / 9)
       rgba[at] = r
       rgba[at + 1] = g
       rgba[at + 2] = b

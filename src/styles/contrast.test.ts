@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 // so a palette change can't slip a failing one past a screen axe never sees.
 
 const css = readFileSync(join(import.meta.dirname ?? __dirname, 'tokens.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
-const darkStart = css.indexOf('@media (prefers-color-scheme: dark)')
+const darkStart = css.indexOf(":root[data-theme='dark']")
 
 function read(block: string): Map<string, string> {
   return new Map([...block.matchAll(/(--[a-z0-9-]+)\s*:\s*(#[0-9a-f]{6})\s*;/gi)].map((m) => [m[1], m[2].toLowerCase()]))

@@ -85,3 +85,18 @@ test('two days late, or snoozed, is just a reminder', async ({ page }) => {
   await expect(page.locator('.task-card', { hasText: 'לנקות תנור' })).toContainText('מושהה עד')
   await expect(page.locator('.late-help')).toHaveCount(0)
 })
+
+test('Home > Tasks offers the same three ways out', async ({ page }) => {
+  const db = makeFakeDb({ tasks: [task(4)] })
+  await seed(page, db)
+  await page.goto('/?tab=tasks')
+
+  await expect(help(page).getByRole('button')).toHaveText(['להעביר למחר', 'לדלג הפעם', 'לשנות תדירות'])
+  await help(page).getByRole('button', { name: 'לשנות תדירות' }).click()
+  await expect(page.getByRole('dialog', { name: 'עריכת משימה' })).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  await help(page).getByRole('button', { name: 'להעביר למחר' }).click()
+  await expect(page.locator('.toast')).toContainText('לנקות מקרר הועברה למחר')
+  expect(db.tasks[0].due_date).toBe(isoDaysFromToday(1))
+})

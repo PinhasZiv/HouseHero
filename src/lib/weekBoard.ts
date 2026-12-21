@@ -15,6 +15,8 @@ export interface Occurrence {
   /** The task's current occurrence - the only one that can be moved, since
    *  moving changes due_date and the rest follow from it. */
   movable: boolean
+  /** How many times it will have been done before this one. */
+  turn: number
 }
 
 type BoardTask = DueTask & { starts_at: string | null }
@@ -30,10 +32,10 @@ export function occurrencesInRange(task: BoardTask, from: string, days: number, 
 
   if (task.task_type === 'time_limited') {
     const status = classify(task, from, now).status
-    if (status === 'active') return [{ date: from, movable: false }]
+    if (status === 'active') return [{ date: from, movable: false, turn: 0 }]
     if (status !== 'scheduled' || !task.starts_at) return []
     const day = todayIn(timezone, new Date(task.starts_at))
-    return day >= from && day <= last ? [{ date: day, movable: false }] : []
+    return day >= from && day <= last ? [{ date: day, movable: false, turn: 0 }] : []
   }
 
   const result: Occurrence[] = []
@@ -43,7 +45,7 @@ export function occurrencesInRange(task: BoardTask, from: string, days: number, 
     if (current.is_done) break
     const status = classify(current, day, now).status
     if (status !== 'due' && status !== 'late') continue
-    result.push({ date: day, movable: result.length === 0 })
+    result.push({ date: day, movable: result.length === 0, turn: result.length })
     const outcome = planCompletion(current, day)
     if (outcome.finished || !outcome.nextDueDate) break
     current = {
@@ -60,6 +62,7 @@ export function occurrencesInRange(task: BoardTask, from: string, days: number, 
 export interface BoardItem<T> {
   task: T
   movable: boolean
+  turn: number
 }
 
 export interface BoardDay<T> {
@@ -75,13 +78,15 @@ export function buildWeek<T extends BoardTask>(
   timezone: string,
   minutesOf: (task: T) => number,
   now: Date = new Date(),
+  /** Leaves out some repeats - another person's turn, say. */
+  include: (task: T, turn: number) => boolean = () => true,
 ): BoardDay<T>[] {
   const days: BoardDay<T>[] = Array.from({ length: BOARD_DAYS }, (_, i) => ({ date: addDays(from, i), items: [], minutes: 0 }))
   for (const task of tasks) {
     for (const occurrence of occurrencesInRange(task, from, BOARD_DAYS, timezone, now)) {
       const day = days.find((d) => d.date === occurrence.date)
-      if (!day) continue
-      day.items.push({ task, movable: occurrence.movable })
+      if (!day || !include(task, occurrence.turn)) continue
+      day.items.push({ task, movable: occurrence.movable, turn: occurrence.turn })
       day.minutes += minutesOf(task)
     }
   }

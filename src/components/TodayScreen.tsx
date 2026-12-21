@@ -8,6 +8,7 @@ import { useCompletion } from '../state/useCompletion'
 import { useQuickCompletion } from '../state/useQuickCompletion'
 import { useSkip } from '../state/useSkip'
 import { TaskCard, completedByLabel } from './TaskCard'
+import { assigneeLabel } from '../lib/turns'
 import { TaskHistory } from './TaskHistory'
 import { SnoozeSheet } from './SnoozeSheet'
 import { useI18n } from '../lib/i18n'
@@ -16,7 +17,7 @@ import { readParam, stripParam } from '../lib/urlParams'
 import type { Member, Task } from '../lib/types'
 import { useAddTask } from '../state/useAddTask'
 import { useEditTask } from '../state/useEditTask'
-import { useToast } from './Toast'
+import { usePostpone } from '../state/usePostpone'
 import { usePause } from '../state/usePause'
 import { PlusIcon } from './Icons'
 import { TaskForm } from './TaskForm'
@@ -55,7 +56,7 @@ const HIGHLIGHT_MS = 2500
  * contradict the notification that led here.
  */
 export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
-  const { tasks, spaces, people, today, session, snoozes, profile, currentSpace, pauses, isPaused, markedToday, patchTask } = useApp()
+  const { tasks, spaces, people, today, session, snoozes, profile, currentSpace, pauses, isPaused, markedToday } = useApp()
   const { t, language } = useI18n()
   const { undo } = useCompletion()
   const { snooze, cancelSnooze } = useSnooze()
@@ -69,19 +70,9 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
   const [members, setMembers] = useState<Member[]>([])
   const addTask = useAddTask()
   const saveEdit = useEditTask()
-  const toast = useToast()
   const [editing, setEditing] = useState<Task | null>(null)
 
-  /** A task late for days, moved to tomorrow from its card. Only this
-   *  occurrence moves; the rhythm carries on from when it gets done. */
-  async function postpone(task: Task) {
-    try {
-      patchTask(await api.rescheduleOccurrence(task.id, addDays(today, 1), today))
-      toast.show(t.task.movedToTomorrow(task.title))
-    } catch (cause) {
-      toast.showError(cause)
-    }
-  }
+  const postpone = usePostpone()
   const suggestDue = useFirstDueSuggester()
   const { end: endPause } = usePause()
   const pastStreak = useHouseStreak()
@@ -219,7 +210,8 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
     })
     return [
       ...groups.late.map((task) => toCandidate(task, 'late')),
-      ...[...groups.active, ...groups.due].map((task) => toCandidate(task, 'today')),
+      ...groups.active.map((task) => toCandidate(task, 'now')),
+      ...groups.due.map((task) => toCandidate(task, 'today')),
       ...soon.map((task) => toCandidate(task, 'soon')),
     ]
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -275,28 +267,27 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
   }
 
   function assignedName(task: Task): string | null {
-    if (!task.assigned_to) return null
-    if (task.assigned_to === selfId) return t.task.assignedToYou
-    const person = people.get(task.assigned_to)
-    return t.task.assignedTo(person?.display_name || person?.email || t.task.someoneElse)
+    return assigneeLabel(task, people, selfId, t)
   }
 
   // Quick add, without a detour through the Tasks tab - it goes into the
   // space currently selected there, the same one that tab would use.
   function openAdd() {
     setAdding(true)
-    loadMembers()
+    if (currentSpace) loadMembers(currentSpace.id)
   }
 
   function openEdit(task: Task) {
     setEditing(task)
-    loadMembers()
+    loadMembers(task.space_id)
   }
 
-  function loadMembers() {
-    if (!currentSpace) return
+  // Who the form can assign to: the members of the task's own space, which on
+  // this screen is not always the selected one.
+  function loadMembers(spaceId: string) {
+    setMembers((current) => (current.every((member) => member.space_id === spaceId) ? current : []))
     api
-      .fetchMembers(currentSpace.id)
+      .fetchMembers(spaceId)
       .then(setMembers)
       .catch(() => {})
   }
@@ -361,7 +352,6 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
   const greeting = profile?.display_name
     ? t.today.greetingNamed(greetingWord, firstName(profile.display_name, profile.email, language))
     : greetingWord
-  const mostUrgent = next?.task ?? null
 
   if (tasks.length === 0) {
     return (
@@ -381,73 +371,19 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
       <header className={`screen-header today-hero phase-${phase}`}>
         <p className="today-greeting">{greeting}</p>
         <h1>{remaining > 0 ? t.today.titleActive : t.today.titleDone}</h1>
-        <p className="screen-subtitle">
-          {remaining > 0
-            ? t.today.needsAction(remaining)
-            : groups.snoozed.length > 0
-              ? t.today.someSnoozed(groups.snoozed.length)
-              : groups.done.length > 0
-                ? t.today.allDone
-                : t.today.nothingDue}
-        </p>
-        {remaining > 1 && mostUrgent && <p className="today-urgent">{t.today.mostUrgent(mostUrgent.title)}</p>}
+        {totalToday > 0 && <TodayProgress handled={handledToday} total={totalToday} streak={streak} />}
+        {/* While something waits, the progress line already says how much. */}
+        {remaining === 0 && (groups.snoozed.length > 0 || groups.done.length === 0) && (
+          <p className="screen-subtitle">
+            {groups.snoozed.length > 0 ? t.today.someSnoozed(groups.snoozed.length) : t.today.nothingDue}
+          </p>
+        )}
         {(groups.hiddenOthers > 0 || showOthers) && (
           <button type="button" className="link-button" onClick={toggleShowOthers}>
             {showOthers ? t.today.hideOthers : t.today.othersHidden(groups.hiddenOthers)}
           </button>
         )}
       </header>
-
-      {totalToday > 0 && <TodayProgress handled={handledToday} total={totalToday} streak={streak} />}
-      <TodaySuggestion />
-
-      {candidates.length > 0 && (
-        <section className="minutes-picker" aria-label={t.today.minutesAria}>
-          <div className="chip-row" role="group" aria-label={t.today.minutesAria}>
-            <span className="minutes-label">{t.today.minutesLabel}</span>
-            {MINUTE_BUDGETS.map((minutes) => (
-              <button
-                key={minutes}
-                type="button"
-                aria-pressed={budget === minutes}
-                className={budget === minutes ? 'filter-chip filter-chip-active' : 'filter-chip'}
-                onClick={() => setBudget(budget === minutes ? null : minutes)}
-              >
-                {t.today.minutesOption(minutes)}
-              </button>
-            ))}
-          </div>
-          {budget !== null &&
-            (picked.length === 0 ? (
-              <p className="muted minutes-empty">{t.today.minutesNone(budget)}</p>
-            ) : (
-              <div className="minutes-plan">
-                <p className="minutes-summary">{t.today.minutesSummary(picked.length, totalMinutes(picked))}</p>
-                <ul className="minutes-list">
-                  {picked.map(({ task, tier }) => (
-                    <li key={task.id} className="minutes-row">
-                      <span className="minutes-name">{task.title}</span>
-                      <span className="muted">
-                        {task.duration_minutes != null
-                          ? t.taskForm.durationLabel(task.duration_minutes)
-                          : t.today.minutesGuess}
-                        {tier === 'soon' ? ` · ${t.today.minutesEarly}` : ''}
-                      </span>
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-small"
-                        aria-label={t.today.minutesDoneAria(task.title)}
-                        onClick={() => quickComplete(task)}
-                      >
-                        {t.today.minutesDone}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-        </section>
-      )}
 
       {vacations.map(({ spaceName, pause, self, canEnd }) => (
         <div key={pause.id} className="vacation-banner" role="status">
@@ -549,6 +485,58 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
           ))}
         </section>
       )}
+
+      {/* Helpers come after what is waiting, so the first thing on the screen
+          is the first thing to do. */}
+      {candidates.length > 0 && (
+        <section className="minutes-picker" aria-label={t.today.minutesAria}>
+          <div className="chip-row" role="group" aria-label={t.today.minutesAria}>
+            <span className="minutes-label">{t.today.minutesLabel}</span>
+            {MINUTE_BUDGETS.map((minutes) => (
+              <button
+                key={minutes}
+                type="button"
+                aria-pressed={budget === minutes}
+                className={budget === minutes ? 'filter-chip filter-chip-active' : 'filter-chip'}
+                onClick={() => setBudget(budget === minutes ? null : minutes)}
+              >
+                {t.today.minutesOption(minutes)}
+              </button>
+            ))}
+          </div>
+          {budget !== null &&
+            (picked.length === 0 ? (
+              <p className="muted minutes-empty">{t.today.minutesNone(budget)}</p>
+            ) : (
+              <div className="minutes-plan">
+                <p className="minutes-summary">{t.today.minutesSummary(picked.length, totalMinutes(picked))}</p>
+                <ul className="minutes-list">
+                  {picked.map(({ task, tier }) => (
+                    <li key={task.id} className="minutes-row">
+                      <span className="minutes-name">{task.title}</span>
+                      <span className="muted">
+                        {task.duration_minutes != null
+                          ? t.taskForm.durationLabel(task.duration_minutes)
+                          : t.today.minutesGuess}
+                        {tier === 'soon' ? ` · ${t.today.minutesEarly}` : ''}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-small"
+                        aria-label={t.today.minutesDoneAria(task.title)}
+                        onClick={() => quickComplete(task)}
+                      >
+                        {t.today.minutesDone}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+        </section>
+      )}
+
+      <TodaySuggestion />
 
       {groups.snoozed.length > 0 && (
         <section className="task-group">

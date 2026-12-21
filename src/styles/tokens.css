@@ -76,44 +76,44 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --accent: #f39a80;
-    --accent-strong: #f7b6a3;
-    --accent-soft: #3a2420;
-    --bg: #14172b;
-    --surface: #1c2038;
-    --surface-2: #252a47;
-    --text: #f1ede6;
-    --text-muted: #b0abc2;
-    --border: #2f3557;
-    --late: #ff9a8a;
-    --late-strong: #ffb3a6;
-    --late-soft: #3a1c18;
-    --due: #e8c06a;
-    --due-soft: #33280f;
-    --done: #b0abc2;
-    --away: #7fcfdd;
-    --water: #6fb3ea;
-    --away-soft: #10303a;
-    --gold: #e8c06a;
-    --gold-soft: #33280f;
-    --on-accent: #24110b;
-    --on-late: #2a0a05;
-    --success: #93d3a6;
-    --success-mark: #93d3a6;
-    --success-mark-soft: #16301f;
-    --shadow: none;
-    --accent-bright: #f39a80;
-    --sage: #93d3a6;
-    --phase-morning-from: #3a2c3a;
-    --phase-morning-to: #14172b;
-    --phase-noon-from: #2c2f4a;
-    --phase-noon-to: #14172b;
-    --phase-evening-from: #3d2533;
-    --phase-evening-to: #14172b;
-    --phase-night-from: #1b2148;
-    --phase-night-to: #14172b;
-    color-scheme: dark;
-  }
+/* <html data-theme> is set by index.html and lib/theme.ts: the person's own
+   choice, or the phone's setting. */
+:root[data-theme='dark'] {
+  --accent: #f39a80;
+  --accent-strong: #f7b6a3;
+  --accent-soft: #3a2420;
+  --bg: #14172b;
+  --surface: #1c2038;
+  --surface-2: #252a47;
+  --text: #f1ede6;
+  --text-muted: #b0abc2;
+  --border: #2f3557;
+  --late: #ff9a8a;
+  --late-strong: #ffb3a6;
+  --late-soft: #3a1c18;
+  --due: #e8c06a;
+  --due-soft: #33280f;
+  --done: #b0abc2;
+  --away: #7fcfdd;
+  --water: #6fb3ea;
+  --away-soft: #10303a;
+  --gold: #e8c06a;
+  --gold-soft: #33280f;
+  --on-accent: #24110b;
+  --on-late: #2a0a05;
+  --success: #93d3a6;
+  --success-mark: #93d3a6;
+  --success-mark-soft: #16301f;
+  --shadow: none;
+  --accent-bright: #f39a80;
+  --sage: #93d3a6;
+  --phase-morning-from: #3a2c3a;
+  --phase-morning-to: #14172b;
+  --phase-noon-from: #2c2f4a;
+  --phase-noon-to: #14172b;
+  --phase-evening-from: #3d2533;
+  --phase-evening-to: #14172b;
+  --phase-night-from: #1b2148;
+  --phase-night-to: #14172b;
+  color-scheme: dark;
 }

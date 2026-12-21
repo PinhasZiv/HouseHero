@@ -7,11 +7,13 @@ import { useSnooze } from '../state/useSnooze'
 import { useCompletion } from '../state/useCompletion'
 import { useQuickCompletion } from '../state/useQuickCompletion'
 import { useSkip } from '../state/useSkip'
+import { usePostpone } from '../state/usePostpone'
 import { useAddTask } from '../state/useAddTask'
 import { useEditTask } from '../state/useEditTask'
 import { isFiltering, matchesFilter, NO_FILTER, SEARCH_FROM_TASKS, type TaskFilter } from '../lib/taskFilter'
 import { TaskCard, completedByLabel } from './TaskCard'
 import { TaskForm, type TaskDraft } from './TaskForm'
+import { assigneeLabel } from '../lib/turns'
 import { TaskHistory } from './TaskHistory'
 import { PlusIcon } from './Icons'
 import { useToast } from './Toast'
@@ -31,6 +33,7 @@ export function TasksScreen() {
   const { t, language } = useI18n()
   const { undo } = useCompletion()
   const { skip, undo: undoSkip } = useSkip()
+  const postpone = usePostpone()
   const toast = useToast()
   const createTask = useAddTask()
   const saveEdit = useEditTask()
@@ -159,10 +162,7 @@ export function TasksScreen() {
   }
 
   function assignedName(task: Task): string | null {
-    if (!task.assigned_to) return null
-    if (task.assigned_to === session?.user.id) return t.task.assignedToYou
-    const person = people.get(task.assigned_to)
-    return t.task.assignedTo(person?.display_name || person?.email || t.task.someoneElse)
+    return assigneeLabel(task, people, session?.user.id ?? null, t)
   }
 
   // Whoever was credited can undo, same as always; so can whoever actually
@@ -209,6 +209,8 @@ export function TasksScreen() {
             ? async () => { await skip(task) }
             : undefined
         }
+        onPostpone={status === 'late' ? () => postpone(task) : undefined}
+        onChangeCadence={status === 'late' ? () => setEditing(task) : undefined}
         onUndoSkip={status === 'skipped_today' && canUndoSkip(task) ? () => undoSkip(task) : undefined}
         onOpen={() => setViewingHistory(task)}
         onEdit={() => setEditing(task)}

@@ -42,10 +42,12 @@ export function urgencyScore(input: UrgencyInput): number {
   )
 }
 
-/** Where a candidate stands today: late, due today, or coming up in the
- *  next couple of days (done now, it counts as early). */
-export type Tier = 'late' | 'today' | 'soon'
-const TIER_ORDER: Record<Tier, number> = { late: 0, today: 1, soon: 2 }
+/** Where a candidate stands today: in a time window open right now, late, due
+ *  today, or coming up in the next couple of days (done now, it counts as
+ *  early). The same order as the groups on Today, so what is called "next"
+ *  is never below something the screen itself puts first. */
+export type Tier = 'now' | 'late' | 'today' | 'soon'
+const TIER_ORDER: Record<Tier, number> = { now: 0, late: 1, today: 2, soon: 3 }
 
 export interface Candidate {
   task: Task
@@ -58,19 +60,24 @@ export function byUrgency(a: Candidate, b: Candidate): number {
   return b.score - a.score || compareBySchedule(a.task, b.task)
 }
 
-/** The one thing to do next: the most urgent of what is late or due today. */
+/** By tier, then by urgency inside it. */
+function byTier(a: Candidate, b: Candidate): number {
+  return TIER_ORDER[a.tier] - TIER_ORDER[b.tier] || byUrgency(a, b)
+}
+
+/** The one thing to do next: the most urgent of the first group on Today. */
 export function pickNext(candidates: Candidate[]): Candidate | null {
-  const now = candidates.filter((c) => c.tier !== 'soon').sort(byUrgency)
+  const now = candidates.filter((c) => c.tier !== 'soon').sort(byTier)
   return now[0] ?? null
 }
 
 /**
- * What fits in a few free minutes, greedily: late first, then today's, then
+ * What fits in a few free minutes, greedily: open windows and late first, then today's, then
  * the next days', each by urgency - a task goes in only if it still fits in
  * what is left. Never more than the budget.
  */
 export function pickForMinutes(candidates: Candidate[], budget: number): Candidate[] {
-  const ordered = [...candidates].sort((a, b) => TIER_ORDER[a.tier] - TIER_ORDER[b.tier] || byUrgency(a, b))
+  const ordered = [...candidates].sort(byTier)
   const picked: Candidate[] = []
   let left = budget
   for (const candidate of ordered) {
