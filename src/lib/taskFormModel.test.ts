@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyCadence, cadenceOf, CADENCE_CHOICES, FORM_DEFAULTS, hasAdvancedValues, type CadenceFields } from './taskFormModel'
+import { applyCadence, cadenceOf, CADENCE_CHOICES, dueForWeekday, FORM_DEFAULTS, hasAdvancedValues, weeklyDayOf, type CadenceFields } from './taskFormModel'
 
 const weekly: CadenceFields = { taskType: 'recurring', recurrenceMode: 'interval', intervalDays: 7 }
 
@@ -72,5 +72,30 @@ describe('hasAdvancedValues', () => {
     ['a duration', { duration_minutes: 15 }],
   ])('is true with %s', (_label, patch) => {
     expect(hasAdvancedValues({ ...plain, ...patch })).toBe(true)
+  })
+})
+
+describe('every week on a fixed day', () => {
+  const pinned = (days: number[]): CadenceFields => ({ taskType: 'recurring', recurrenceMode: 'weekly_days', intervalDays: 7, weeklyDays: days })
+
+  it('reads one fixed weekday as "every week", and several as custom', () => {
+    expect(cadenceOf(pinned([4]))).toBe('weekly')
+    expect(weeklyDayOf(pinned([4]))).toBe(4)
+    expect(cadenceOf(pinned([1, 4]))).toBe('custom')
+    expect(weeklyDayOf(pinned([1, 4]))).toBeNull()
+    expect(weeklyDayOf(weekly)).toBeNull()
+  })
+
+  it('moves the next due date to the nearest such day, today included', () => {
+    // 2026-12-21 is a Monday.
+    expect(dueForWeekday('2026-12-21', '2026-12-20', 4)).toBe('2026-12-24')
+    expect(dueForWeekday('2026-12-21', '2026-12-20', 1)).toBe('2026-12-21')
+    expect(dueForWeekday('2026-12-21', '2026-12-20', 0)).toBe('2026-12-27')
+  })
+
+  it('keeps a due date already on that day and not in the past', () => {
+    expect(dueForWeekday('2026-12-21', '2026-12-31', 4)).toBe('2026-12-31')
+    // Overdue on the right weekday still moves forward to the next one.
+    expect(dueForWeekday('2026-12-21', '2026-12-17', 4)).toBe('2026-12-24')
   })
 })

@@ -5,6 +5,7 @@
 // "how often" into one tap; "custom" still reaches every setting the form
 // had before (weekly days, any interval, a time-limited window).
 
+import { addDays } from './taskDue'
 import type { RecurrenceMode, TaskType } from './taskDue'
 
 export const CADENCE_CHOICES = ['once', 'daily', 'weekly', 'biweekly', 'monthly', 'custom'] as const
@@ -21,12 +22,15 @@ export interface CadenceFields {
   taskType: TaskType
   recurrenceMode: RecurrenceMode
   intervalDays: number
+  /** Only read for weekly_days: one fixed day is still "every week". */
+  weeklyDays?: number[]
 }
 
 /** Which chip a task's schedule reads as. Anything a chip can't say - set
  *  weekdays, an unusual interval, a time window - is "custom". */
 export function cadenceOf(fields: CadenceFields): CadenceChoice {
   if (fields.taskType === 'one_time') return 'once'
+  if (weeklyDayOf(fields) !== null) return 'weekly'
   if (fields.taskType !== 'recurring' || fields.recurrenceMode !== 'interval') return 'custom'
   const match = (Object.keys(INTERVAL_OF) as (keyof typeof INTERVAL_OF)[]).find(
     (choice) => INTERVAL_OF[choice] === fields.intervalDays,
@@ -66,4 +70,26 @@ export function hasAdvancedValues(task: AdvancedSource): boolean {
     Boolean(task.assigned_to) ||
     task.duration_minutes != null
   )
+}
+
+/** The one fixed weekday (0 = Sunday) of a weekly task, or null when it has
+ *  none (any day, an interval, or several weekdays - which stays "custom"). */
+export function weeklyDayOf(fields: CadenceFields): number | null {
+  if (fields.taskType !== 'recurring' || fields.recurrenceMode !== 'weekly_days') return null
+  return fields.weeklyDays?.length === 1 ? fields.weeklyDays[0] : null
+}
+
+function weekdayOf(iso: string): number {
+  const [y, m, d] = iso.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay()
+}
+
+/**
+ * The due date after a weekly task is pinned to `day`: the nearest such day
+ * from today, today included. A due date already on that day and not in the
+ * past stays as it is, so re-picking the same day moves nothing.
+ */
+export function dueForWeekday(today: string, currentDue: string, day: number): string {
+  if (currentDue >= today && weekdayOf(currentDue) === day) return currentDue
+  return addDays(today, (day - weekdayOf(today) + 7) % 7)
 }

@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { addDays } from '../lib/taskDue'
 import { errorMessage } from '../lib/errors'
-import { formatDate, toDatetimeLocalValue, weekdayShort } from '../lib/format'
+import { formatDate, toDatetimeLocalValue, weekdayName, weekdayShort } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import { useDialog } from '../lib/useDialog'
 import type { EndCondition, RecurrenceMode, TaskType } from '../lib/taskDue'
 import type { Member, ReminderPolicy, ReminderPolicyMode, Task } from '../lib/types'
 import { ConfirmSheet } from './ConfirmSheet'
 import { DURATION_PRESETS, pointsForDuration } from '../lib/duration'
-import { applyCadence, cadenceOf, CADENCE_CHOICES, hasAdvancedValues, type CadenceChoice } from '../lib/taskFormModel'
+import { applyCadence, cadenceOf, CADENCE_CHOICES, dueForWeekday, hasAdvancedValues, weeklyDayOf, type CadenceChoice } from '../lib/taskFormModel'
 import { TASK_TEMPLATES, templateTitle, type TaskTemplate } from '../lib/taskTemplates'
 
 export interface TaskDraft {
@@ -105,6 +105,7 @@ export function TaskForm({
       taskType: source?.task_type ?? 'recurring',
       recurrenceMode: source?.recurrence_mode ?? 'interval',
       intervalDays: source?.interval_days ?? 7,
+      weeklyDays: source?.weekly_days ?? [],
     }),
   )
   const [endAfterCount, setEndAfterCount] = useState(source?.end_after_count ?? 10)
@@ -160,11 +161,31 @@ export function TaskForm({
   }
 
   function chooseCadence(choice: CadenceChoice) {
+    // Tapping the chip already chosen changes nothing - above all it keeps
+    // the day a weekly task is pinned to.
+    if (choice === cadence) return
     setCadence(choice)
     const next = applyCadence(choice, { taskType, recurrenceMode, intervalDays })
     setTaskType(next.taskType)
     setRecurrenceMode(next.recurrenceMode)
     setIntervalDays(next.intervalDays)
+  }
+
+  // "Every week", on a fixed day or on any day. A fixed day is the
+  // weekly_days schedule with that one day, and the next due date moves to
+  // the nearest such day; "any day" goes back to every 7 days from the last
+  // time it was done.
+  const pinnedDay = weeklyDayOf({ taskType, recurrenceMode, intervalDays, weeklyDays })
+  function chooseWeekday(day: number | null) {
+    if (day === null) {
+      setRecurrenceMode('interval')
+      setIntervalDays(7)
+      setWeeklyDays([])
+      return
+    }
+    setRecurrenceMode('weekly_days')
+    setWeeklyDays([day])
+    setDueDate((current) => dueForWeekday(today, current, day))
   }
 
   function applyTemplate(template: TaskTemplate) {
@@ -335,6 +356,37 @@ export function TaskForm({
               ))}
             </div>
           </fieldset>
+
+          {cadence === 'weekly' && taskType === 'recurring' && (
+            <fieldset className="field weekday-pick">
+              <legend>{t.taskForm.weekdayPick}</legend>
+              <div className="weekday-row">
+                <button
+                  type="button"
+                  aria-pressed={pinnedDay === null}
+                  className={pinnedDay === null ? 'weekday weekday-any weekday-active' : 'weekday weekday-any'}
+                  onClick={() => chooseWeekday(null)}
+                >
+                  {t.taskForm.anyDay}
+                </button>
+                {[0, 1, 2, 3, 4, 5, 6].map((day) => (
+                  <button
+                    key={day}
+                    type="button"
+                    aria-pressed={pinnedDay === day}
+                    aria-label={t.taskForm.weekdayAria(weekdayName(day, language))}
+                    className={pinnedDay === day ? 'weekday weekday-active' : 'weekday'}
+                    onClick={() => chooseWeekday(day)}
+                  >
+                    {weekdayShort(day, language)}
+                  </button>
+                ))}
+              </div>
+              {pinnedDay !== null && (
+                <small className="muted">{t.taskForm.nextOnDay(formatDate(dueDate, language))}</small>
+              )}
+            </fieldset>
+          )}
 
           {/* Weekdays, an odd interval, a time window: everything the chips
               can't say, the same controls as before. */}
