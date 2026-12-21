@@ -6,14 +6,17 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { errorMessage } from '../lib/errors'
 import { getLanguage, isLanguage, setLanguage } from '../lib/i18n'
+import { applyCompletion, applyPending, outbox, type CompleteOp } from '../lib/outbox'
 import { restorePushIfGranted } from '../lib/push'
 import { reconcileReloadedTasks } from '../lib/reconcileTasks'
 import { COLD_START_RETRY_DELAYS_MS, withRetry } from '../lib/retry'
+import { clearSnapshots, readSnapshot, saveSnapshot, storedSession } from '../lib/snapshot'
 import { supabase } from '../lib/supabase'
 import { todayIn } from '../lib/taskDue'
 import { isTaskPaused, type Pause } from '../lib/pauses'
@@ -80,7 +83,26 @@ interface AppContextValue {
   markedToday: Set<string>
   /** Records a completion just marked, or forgets an undone one. */
   noteMarked: (taskId: string, marked: boolean) => void
+  /** Done on this phone and not on the server yet - already shown as done. */
+  pending: CompleteOp[]
+  /** Something could not be sent on the last try. */
+  unsent: boolean
 }
+
+/** Everything reload() fetches, as kept on the phone for opening offline. */
+interface Snapshot {
+  profile: Profile
+  spaces: Space[]
+  tasks: Task[]
+  people: Person[]
+  snoozes: [string, string][]
+  reminderOverrides: [string, ReminderOverride][]
+  pauses: Pause[]
+  recentMarks: { task_id: string; logged_at: string }[]
+}
+
+/** How long a start may take before the saved copy is shown meanwhile. */
+const SLOW_START_MS = 6000
 
 const AppContext = createContext<AppContextValue | null>(null)
 
@@ -103,7 +125,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [authReady, setAuthReady] = useState(false)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [spaces, setSpaces] = useState<Space[]>([])
-  const [tasks, setTasks] = useState<Task[]>([])
+  const [serverTasks, setTasks] = useState<Task[]>([])
   const [people, setPeople] = useState<Map<string, Person>>(new Map())
   const [snoozes, setSnoozes] = useState<Map<string, string>>(new Map())
   const [reminderOverrides, setReminderOverrides] = useState<Map<string, ReminderOverride>>(new Map())
@@ -124,15 +146,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const userId = session?.user.id ?? null
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
+    // With no connection the hourly token cannot be renewed, and supabase-js
+    // reports nobody signed in - after half a minute of trying. The sign-in is
+    // still on the phone, so that is who this is until the server says no.
+    const adoptStored = () => {
+      const stored = storedSession()
+      if (stored) setSession((current) => current ?? stored)
+      return stored !== null
+    }
+    let settled = false
+    if (!navigator.onLine && adoptStored()) setAuthReady(true)
+    const slow = window.setTimeout(() => {
+      if (!settled && adoptStored()) setAuthReady(true)
+    }, SLOW_START_MS)
+
+    supabase.auth.getSession().then(({ data, error: cause }) => {
+      settled = true
+      if (data.session || !cause || !adoptStored()) setSession(data.session)
       setAuthReady(true)
     })
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, next) => {
+      if (event === 'SIGNED_OUT') clearSnapshots()
+      // The first event is null both for "signed out" and "could not tell".
+      if (event === 'INITIAL_SESSION' && !next && storedSession()) return
       setSession(next)
       setAuthReady(true)
     })
-    return () => listener.subscription.unsubscribe()
+    return () => {
+      window.clearTimeout(slow)
+      listener.subscription.unsubscribe()
+    }
   }, [])
 
   const adoptLanguage = useCallback((loaded: Profile) => {
@@ -150,9 +193,37 @@ export function AppProvider({ children }: { children: ReactNode }) {
       })
   }, [])
 
+  /** Shows the saved copy, if this person has one. */
+  const showSnapshot = useCallback((): boolean => {
+    const saved = userId ? readSnapshot<Snapshot>('home', userId) : null
+    if (!saved) return false
+    setProfile(saved.profile)
+    setSpaces(saved.spaces)
+    setTasks(saved.tasks)
+    setPeople(new Map(saved.people.map((person) => [person.id, person])))
+    setSnoozes(new Map(saved.snoozes))
+    setReminderOverrides(new Map(saved.reminderOverrides))
+    setPauses(saved.pauses)
+    setRecentMarks(saved.recentMarks)
+    setCurrentSpaceIdState((current) =>
+      saved.spaces.some((space) => space.id === current) ? current : (saved.spaces[0]?.id ?? null),
+    )
+    loadedOnceRef.current = true
+    setStale(true)
+    setLoading(false)
+    return true
+  }, [userId])
+
   const reload = useCallback(async () => {
     if (!userId) return
     setError(null)
+    // Nothing on screen yet: the saved copy at once when there is surely no
+    // connection, or soon if the server is slow to answer.
+    let slow: number | undefined
+    if (!loadedOnceRef.current) {
+      if (!navigator.onLine) showSnapshot()
+      else slow = window.setTimeout(() => void (loadedOnceRef.current || showSnapshot()), SLOW_START_MS)
+    }
     touchedTaskIdsRef.current = new Set()
     const fetchEverything = () =>
       Promise.all([
@@ -199,11 +270,51 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // already-loaded list with a full-screen error. Only the very first load
       // has nothing to fall back on.
       if (loadedOnceRef.current) setStale(true)
-      else setError(errorMessage(cause))
+      else if (!showSnapshot()) setError(errorMessage(cause))
     } finally {
+      window.clearTimeout(slow)
       setLoading(false)
     }
-  }, [userId, adoptLanguage])
+  }, [userId, adoptLanguage, showSnapshot])
+
+  // Kept while what is on screen is the server's own, so a copy is never made
+  // of a copy. Slightly delayed: several of these change together.
+  useEffect(() => {
+    if (!userId || !profile || stale || !loadedOnceRef.current) return
+    const timer = window.setTimeout(() => {
+      const snapshot: Snapshot = {
+        profile,
+        spaces,
+        tasks: serverTasks,
+        people: [...people.values()],
+        snoozes: [...snoozes],
+        reminderOverrides: [...reminderOverrides],
+        pauses,
+        recentMarks,
+      }
+      saveSnapshot('home', userId, snapshot)
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [userId, profile, spaces, serverTasks, people, snoozes, reminderOverrides, pauses, recentMarks, stale])
+
+  // The server's tasks, with what this phone did and has not sent yet on top.
+  const queued = useSyncExternalStore(outbox.subscribe, outbox.list)
+  const unsent = useSyncExternalStore(outbox.subscribe, outbox.isStalled)
+  const pending = useMemo(() => queued.filter((op) => op.userId === userId), [queued, userId])
+  const tasks = useMemo(() => applyPending(serverTasks, pending), [serverTasks, pending])
+  useEffect(
+    () =>
+      outbox.onSent((op) => {
+        // A reload already on its way may predate this.
+        touchedTaskIdsRef.current.add(op.taskId)
+        setTasks((current) => current.map((task) => (task.id === op.taskId ? applyCompletion(task, op) : task)))
+        setRecentMarks((current) => [
+          ...current.filter((mark) => mark.task_id !== op.taskId),
+          { task_id: op.taskId, logged_at: op.at },
+        ])
+      }),
+    [],
+  )
 
   // The date has to be re-derived rather than captured once: the app is meant
   // to stay open, and a list that still says "today" after midnight would be
@@ -395,8 +506,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const markedToday = useMemo(
-    () => new Set(recentMarks.filter((mark) => todayIn(timezone, new Date(mark.logged_at)) === today).map((mark) => mark.task_id)),
-    [recentMarks, timezone, today],
+    () =>
+      new Set(
+        [
+          ...recentMarks,
+          ...pending.map((op) => ({ task_id: op.taskId, logged_at: op.at })),
+        ]
+          .filter((mark) => todayIn(timezone, new Date(mark.logged_at)) === today)
+          .map((mark) => mark.task_id),
+      ),
+    [recentMarks, pending, timezone, today],
   )
 
   const noteMarked = useCallback((taskId: string, marked: boolean) => {
@@ -438,12 +557,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       isPaused,
       markedToday,
       noteMarked,
+      pending,
+      unsent,
     }),
     [
       session, profile, spaces, tasks, people, today, currentSpaceId,
       setCurrentSpaceId, loading, authReady, error, stale, reload, patchTask, removeTask,
       snoozes, patchSnooze, reminderOverrides, patchReminderOverride, pauses, patchPause, isPaused,
-      markedToday, noteMarked,
+      markedToday, noteMarked, pending, unsent,
     ],
   )
 

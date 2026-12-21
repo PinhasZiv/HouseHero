@@ -145,6 +145,8 @@ export interface FakeDb {
    *  for ~7s per request, which only slows the test down - the app treats
    *  both failures the same way.) */
   failing?: boolean
+  /** While true, requests get no answer at all, as with no signal. */
+  offline?: boolean
   /** The signed-in person's role in the space - owner unless a test says otherwise. */
   selfRole?: 'owner' | 'member'
   /** Vacation mode - see 0013_pauses.sql. */
@@ -450,7 +452,13 @@ function applyUndoLastSkip(db: FakeDb, taskId: string) {
 }
 
 export async function installSupabaseMock(page: Page, db: FakeDb): Promise<void> {
+  // Only reached when the sign-in has to be renewed.
+  await page.route('**/auth/v1/**', async (route) => {
+    if (db.offline) return route.abort('internetdisconnected')
+    return json(route, fakeSession(db.profile.id))
+  })
   await page.route('**/rest/v1/**', async (route) => {
+    if (db.offline) return route.abort('internetdisconnected')
     if (db.failing) return json(route, { message: 'service unavailable' }, 500)
     const request = route.request()
     const url = new URL(request.url())
@@ -477,6 +485,21 @@ export async function installSupabaseMock(page: Page, db: FakeDb): Promise<void>
           (body.p_completed_at as string | null) ?? null,
         )
         if (!event) return json(route, { message: 'no_such_task' }, 404)
+        return json(route, wantsSingle ? event : [event])
+      }
+      if (fn === 'complete_task_queued') {
+        // Mirrors 0029: done on that day or since is left alone.
+        if (db.taskCompletions.some((c) => c.task_id === body.p_task && c.completed_on >= (body.p_today as string))) {
+          return json(route, { code: 'P0002', message: 'already_completed' }, 400)
+        }
+        const event = applyCompleteTask(
+          db,
+          body.p_task as string,
+          body.p_today as string,
+          body.p_completed_by as string[],
+          body.p_completed_at as string,
+        )
+        if (!event) return json(route, { code: 'P0002', message: 'no_such_task' }, 400)
         return json(route, wantsSingle ? event : [event])
       }
       if (fn === 'undo_last_completion') {
@@ -1080,17 +1103,12 @@ function fakeAccessToken(userId: string): string {
   return `${header}.${payload}.fake-signature`
 }
 
-/**
- * Seeds the localStorage key supabase-js reads on `getSession()`, so the app
- * starts already signed in - no OAuth flow to fake.
- */
-export async function seedSession(page: Page, userId: string = FAKE_USER_ID): Promise<void> {
-  const now = Math.floor(Date.now() / 1000)
-  const session = {
+function fakeSession(userId: string, expiresIn = 3600) {
+  return {
     access_token: fakeAccessToken(userId),
     token_type: 'bearer',
     expires_in: 3600,
-    expires_at: now + 3600,
+    expires_at: Math.floor(Date.now() / 1000) + expiresIn,
     refresh_token: 'fake-refresh-token',
     user: {
       id: userId,
@@ -1102,10 +1120,18 @@ export async function seedSession(page: Page, userId: string = FAKE_USER_ID): Pr
       created_at: new Date().toISOString(),
     },
   }
+}
+
+/**
+ * Seeds the localStorage key supabase-js reads on `getSession()`, so the app
+ * starts already signed in - no OAuth flow to fake. A negative `expiresIn`
+ * is a sign-in whose hourly token has run out.
+ */
+export async function seedSession(page: Page, userId: string = FAKE_USER_ID, expiresIn?: number): Promise<void> {
   // The default storage key is `sb-${hostname.split('.')[0]}-auth-token`,
   // matching the fake project host this suite configures Vite to use.
   await page.addInitScript(
     ({ key, value }) => window.localStorage.setItem(key, value),
-    { key: 'sb-fake-project-auth-token', value: JSON.stringify(session) },
+    { key: 'sb-fake-project-auth-token', value: JSON.stringify(fakeSession(userId, expiresIn)) },
   )
 }

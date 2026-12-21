@@ -9,6 +9,7 @@ import { TasksScreen } from './components/TasksScreen'
 import { RewardsScreen } from './components/RewardsScreen'
 import { MoreScreen } from './components/MoreScreen'
 import { SpaceSetup } from './components/SpaceScreen'
+import { OutboxSync } from './state/OutboxSync'
 import { PlantProvider, usePlants } from './state/plants/PlantState'
 import { PlantsScreen } from './components/plants/PlantsScreen'
 import { applyLanguageToDocument, useI18n } from './lib/i18n'
@@ -63,6 +64,7 @@ export default function App() {
     <AppProvider>
       <ToastProvider>
         <PlantProvider>
+          <OutboxSync />
           <Shell />
         </PlantProvider>
       </ToastProvider>
@@ -71,7 +73,7 @@ export default function App() {
 }
 
 function Shell() {
-  const { session, loading, error, stale, reload, spaces, currentSpace, setCurrentSpaceId, profile } = useApp()
+  const { session, loading, error, stale, unsent, pending, reload, spaces, currentSpace, setCurrentSpaceId, profile } = useApp()
   const { t } = useI18n()
   const plants = usePlants()
   const [tab, setTab] = useState<Tab>(() => routeFromUrl().tab)
@@ -165,9 +167,9 @@ function Shell() {
         </div>
       </header>
 
-      {stale && (
+      {(stale || (unsent && pending.length > 0)) && (
         <div className="stale-banner" role="status">
-          <span>{t.common.staleBanner}</span>
+          <span>{pending.length > 0 ? t.offline.banner(pending.length) : t.common.staleBanner}</span>
           <button type="button" className="btn btn-ghost btn-small" onClick={() => void reload()}>
             {t.common.tryAgain}
           </button>

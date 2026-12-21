@@ -1,6 +1,7 @@
 import { t } from './i18n'
 import { COLD_START_RETRY_DELAYS_MS, withRetry } from './retry'
 import { supabase } from './supabase'
+import type { CompleteOp } from './outbox'
 import type {
   Member,
   Profile,
@@ -717,4 +718,16 @@ export async function fetchStatsCompletions(spaceId: string): Promise<StatsCompl
     .limit(1000)
   if (error) throw error
   return (data ?? []) as unknown as StatsCompletion[]
+}
+
+/** Sends a completion that waited on the phone. Safe to send twice, since the
+ *  answer to the first time may have been lost - see 0029_offline_completions. */
+export async function sendQueued(op: CompleteOp): Promise<void> {
+  const { error } = await supabase.rpc('complete_task_queued', {
+    p_task: op.taskId,
+    p_today: op.completedOn,
+    p_completed_by: op.userIds,
+    p_completed_at: op.completedAt,
+  })
+  if (error) throw error
 }

@@ -327,6 +327,13 @@ export const en: Strings = {
     errorFinalReminder: 'The final reminder must be between 1 and 1440 minutes before the end.',
   },
 
+  offline: {
+    banner: (n: number) => (n === 1 ? 'No connection. 1 completion is saved here and will be sent.' : `No connection. ${n} completions are saved here and will be sent.`),
+    queued: (name: string) => `${name} marked done. It will be sent once you're back online.`,
+    already: (name: string) => `${name} was already marked done meanwhile.`,
+    rejected: (name: string) => `Couldn't save "${name}".`,
+  },
+
   durations: {
     prompt: (n: number) => (n === 1 ? '1 task has no time estimate' : `${n} tasks have no time estimate`),
     action: 'Fill in',
@@ -822,6 +829,7 @@ export const en: Strings = {
   },
 
   errors: {
+    offline: 'No internet connection. Try again once you are back online.',
     noSuchCode: 'No space with that code. Check the letters and try again.',
     lastOwner:
       'You are the only owner of this space and there are other members in it. You can delete it for everyone, but not leave it without an owner.',

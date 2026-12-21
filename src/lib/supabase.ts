@@ -31,8 +31,13 @@ const url = normalizeSupabaseUrl(rawUrl)
 export const isConfigured =
   Boolean(url && anonKey) && !url.startsWith('PASTE_') && !anonKey.startsWith('PASTE_')
 
+/** Where supabase-js keeps the sign-in: its own default name, spelled out
+ *  because the app reads it when there is no connection (lib/snapshot.ts). */
+export const AUTH_STORAGE_KEY = `sb-${new URL(isConfigured ? url : 'http://localhost:54321').hostname.split('.')[0]}-auth-token`
+
 export const supabase = createClient(isConfigured ? url : 'http://localhost:54321', anonKey, {
   auth: {
+    storageKey: AUTH_STORAGE_KEY,
     persistSession: true,
     autoRefreshToken: true,
     // The OAuth redirect comes back with the session in the URL fragment; this
