@@ -87,14 +87,12 @@ export const he = {
     reminderMoved: (title: string, time: string) => `"${title}" תזכיר מעכשיו ב-${time}`,
     minutesDone: 'בוצע',
     minutesDoneAria: (name: string) => `בוצע עכשיו: ${name}`,
-    mostUrgent: (title: string) => `הכי דחוף: ${title}`,
     dayClosedTitle: 'סגרתם את היום',
     dayClosedBody: 'כל מה שהיה להיום טופל.',
     dayClosedDismiss: 'סגירה',
     titleActive: 'היום',
     titleDone: 'הכול בוצע',
     needsAction: (n: number) => `${tasksWord(n, 'he')} ${n === 1 ? 'ממתינה' : 'ממתינות'}`,
-    allDone: 'כל המשימות שהיו להיום כבר בוצעו.',
     nothingDue: 'אין משימות להיום.',
     groupActive: 'רלוונטי עכשיו',
     groupStartingToday: 'בהמשך היום',
@@ -809,6 +807,7 @@ export const he = {
     lastOwner:
       'המרחב הזה מנוהל רק על ידך ויש בו עוד חברים. אפשר למחוק אותו לכולם, אבל לא לצאת ולהשאיר אותו בלי מנהל.',
     notYourCompletion: 'רק מי שביצע את המשימה יכול לבטל את זה.',
+    alreadyCompleted: 'המשימה הזאת כבר סומנה כבוצעה.',
     notYourSkip: 'רק מי שדילג על המשימה יכול לבטל את זה.',
   },
 

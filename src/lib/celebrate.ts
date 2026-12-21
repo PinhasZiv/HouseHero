@@ -8,7 +8,7 @@
 // A burst anchored to document.body outlives that remount and always
 // finishes playing.
 
-const PARTICLE_COLORS = ['#5b4fc4', '#e8c06a', '#6fcf97', '#ef8354', '#56ccf2']
+const PARTICLE_COLORS = ['#b4482f', '#e8c06a', '#6fcf97', '#ef8354', '#56ccf2']
 const PARTICLE_COUNT = 10
 
 function prefersReducedMotion(): boolean {

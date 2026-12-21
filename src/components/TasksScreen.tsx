@@ -7,6 +7,7 @@ import { useSnooze } from '../state/useSnooze'
 import { useCompletion } from '../state/useCompletion'
 import { useQuickCompletion } from '../state/useQuickCompletion'
 import { useSkip } from '../state/useSkip'
+import { usePostpone } from '../state/usePostpone'
 import { useAddTask } from '../state/useAddTask'
 import { useEditTask } from '../state/useEditTask'
 import { isFiltering, matchesFilter, NO_FILTER, SEARCH_FROM_TASKS, type TaskFilter } from '../lib/taskFilter'
@@ -31,6 +32,7 @@ export function TasksScreen() {
   const { t, language } = useI18n()
   const { undo } = useCompletion()
   const { skip, undo: undoSkip } = useSkip()
+  const postpone = usePostpone()
   const toast = useToast()
   const createTask = useAddTask()
   const saveEdit = useEditTask()
@@ -209,6 +211,8 @@ export function TasksScreen() {
             ? async () => { await skip(task) }
             : undefined
         }
+        onPostpone={status === 'late' ? () => postpone(task) : undefined}
+        onChangeCadence={status === 'late' ? () => setEditing(task) : undefined}
         onUndoSkip={status === 'skipped_today' && canUndoSkip(task) ? () => undoSkip(task) : undefined}
         onOpen={() => setViewingHistory(task)}
         onEdit={() => setEditing(task)}

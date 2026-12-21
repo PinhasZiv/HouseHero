@@ -323,19 +323,21 @@ export function TaskCard({
           {/* A task's title can be Hebrew or English; plaintext lets each name
               read in its own natural direction inside an RTL interface. */}
           <h3 className="task-name">{task.title}</h3>
+          {nextUp && <span className="badge badge-next">{t.task.badgeNext}</span>}
+        </div>
+
+        {/* Name on one line, everything about it on the next: the badges used
+            to share the name's line and push each other onto a third. */}
+        <p className="task-meta">
           {info.status === 'late' && !snoozed && (
             <span className="badge badge-late">{t.task.badgeLate(info.daysLate)}</span>
           )}
-          {nextUp && <span className="badge badge-next">{t.task.badgeNext}</span>}
           {info.status === 'due' && !hideDueBadge && <span className="badge badge-due">{t.task.badgeDue}</span>}
           {info.status === 'active' && <span className="badge badge-active">{t.task.badgeActive}</span>}
           {info.status === 'paused' && <span className="badge badge-paused">{t.vacation.badge}</span>}
-          <span className="badge badge-points">
+          <span className="task-points">
             <StarIcon size={12} /> {t.task.pointsBadge(task.points)}
           </span>
-        </div>
-
-        <p className="task-meta">
           {leadingCountdown && <span className="task-countdown">{leadingCountdown}</span>}
           {spaceName && <span className="chip">{spaceName}</span>}
           {task.duration_minutes != null && (

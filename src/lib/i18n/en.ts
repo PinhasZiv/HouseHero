@@ -85,14 +85,12 @@ export const en: Strings = {
     reminderMoved: (title: string, time: string) => `"${title}" will now remind you at ${time}`,
     minutesDone: 'Done',
     minutesDoneAria: (name: string) => `Done now: ${name}`,
-    mostUrgent: (title: string) => `Most urgent: ${title}`,
     dayClosedTitle: 'You closed the day',
     dayClosedBody: 'Everything that was on today is taken care of.',
     dayClosedDismiss: 'Close',
     titleActive: 'Today',
     titleDone: 'All done',
     needsAction: (n: number) => `${tasksWord(n, 'en')} ${n === 1 ? 'needs' : 'need'} action`,
-    allDone: 'Everything due today has been completed.',
     nothingDue: 'Nothing is due today.',
     groupActive: 'Relevant right now',
     groupStartingToday: 'Later today',
@@ -804,6 +802,7 @@ export const en: Strings = {
     lastOwner:
       'You are the only owner of this space and there are other members in it. You can delete it for everyone, but not leave it without an owner.',
     notYourCompletion: 'Only the person who completed it can undo this.',
+    alreadyCompleted: 'This task was already marked as done.',
     notYourSkip: 'Only the person who skipped it can undo this.',
   },
 

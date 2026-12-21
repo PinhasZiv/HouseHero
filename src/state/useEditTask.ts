@@ -7,10 +7,9 @@ import { useApp } from './AppState'
 /** Saving an edit to a task - shared by the Tasks screen and Today, so both
  *  keep a finished recurring task closed and notify a new assignee alike. */
 export function useEditTask() {
-  const { currentSpace, session, patchTask } = useApp()
+  const { session, patchTask } = useApp()
 
-  return async function saveEdit(existing: Task, draft: TaskDraft): Promise<Task | null> {
-    if (!currentSpace) return null
+  return async function saveEdit(existing: Task, draft: TaskDraft): Promise<Task> {
     const previousAssignee = existing.assigned_to
     // Converting an already-completed recurring task to one_time/time_limited
     // must not silently reopen it - those types have only a single
@@ -20,7 +19,9 @@ export function useEditTask() {
     const wasRecurring = existing.task_type === 'recurring'
     const alreadyFinished = wasRecurring && draft.taskType !== 'recurring' && existing.occurrences_completed > 0
     const updated = await api.updateTask(existing.id, {
-      ...draftToNewTask(draft, currentSpace.id),
+      // The task's own space, not the selected one: Today lists every space
+      // together, and an edit there must not move the task between them.
+      ...draftToNewTask(draft, existing.space_id),
       alreadyFinished,
     })
     patchTask(updated)

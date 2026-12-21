@@ -159,7 +159,7 @@ test('marking a task done gives a short buzz where the phone supports it', async
   await expect.poll(() => page.evaluate(() => (window as { __buzz?: number }).__buzz)).toBe(15)
 })
 
-test('greets by the hour, and names the most urgent task when several wait', async ({ page }) => {
+test('greets by the hour, and marks the late task as next when several wait', async ({ page }) => {
   const db = makeFakeDb({
     tasks: [task('a', 'לפרוק את המדיח'), task('late', 'לנקות את המקלחת', { due_date: shift(-2) })],
   })
@@ -167,7 +167,7 @@ test('greets by the hour, and names the most urgent task when several wait', asy
   await page.goto('/')
 
   await expect(page.locator('.today-greeting')).toContainText(/בוקר טוב|צהריים טובים|ערב טוב|לילה טוב/)
-  await expect(page.locator('.today-urgent')).toHaveText('הכי דחוף: לנקות את המקלחת')
+  await expect(page.locator('.task-next')).toContainText('לנקות את המקלחת')
 })
 
 test('closing the last task of the day gets a short moment, once a day', async ({ page }) => {

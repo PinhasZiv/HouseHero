@@ -194,7 +194,7 @@ self.addEventListener('push', (event) => {
     // A stable tag replaces today's earlier notification instead of stacking.
     tag: payload.tag || 'househero',
     renotify: true,
-    icon: `${SCOPE_PATH}icons/icon-192.png`,
+    icon: `${SCOPE_PATH}icons/icon-192.png?v=2`,
     badge: `${SCOPE_PATH}icons/badge-96.png`,
     // A task reminder should survive a glance at the phone; it stays until
     // it is dealt with.
@@ -254,7 +254,7 @@ async function markDone(data) {
     tag: data.tag,
     silent: true,
     requireInteraction: false,
-    icon: `${SCOPE_PATH}icons/icon-192.png`,
+    icon: `${SCOPE_PATH}icons/icon-192.png?v=2`,
     badge: `${SCOPE_PATH}icons/badge-96.png`,
     data: { url: data.url },
   })

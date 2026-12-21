@@ -44,7 +44,7 @@ test.describe('the Today screen and tasks assigned to others', () => {
     await expect(page.locator('.task-card', { hasText: 'להוציא זבל' })).toBeVisible()
     await expect(page.locator('.task-card', { hasText: 'לקנות חלב' })).toHaveCount(0)
     // The header count matches what this person is actually reminded about.
-    await expect(page.locator('.screen-subtitle')).toContainText('2')
+    await expect(page.locator('.today-progress')).toContainText('0 מתוך 2')
 
     await page.getByRole('button', { name: 'משימה אחת של אחרים מוסתרת · הצגה' }).click()
     await expect(page.locator('.task-card', { hasText: 'לקנות חלב' })).toBeVisible()

@@ -324,7 +324,11 @@ export async function completeTask(
       ...(choice.completedAt ? { p_completed_at: choice.completedAt } : {}),
     })
     .single()
-  if (error) throw error
+  if (error) {
+    // Someone else got there first, and this screen had not caught up yet.
+    const alreadyDone = error.message.includes('already_completed') || error.message.includes('already_done')
+    throw alreadyDone ? new Error(t().errors.alreadyCompleted) : error
+  }
   return data as TaskCompletion
 }
 

@@ -451,6 +451,13 @@ export async function installSupabaseMock(page: Page, db: FakeDb): Promise<void>
       const body = request.postDataJSON() as Record<string, unknown>
 
       if (fn === 'complete_task') {
+        // Mirrors 0027: done today already (here: by someone else, on a phone
+        // this screen has not heard from) is refused, not credited twice.
+        const target = db.tasks.find((t) => t.id === body.p_task)
+        const localToday = new Intl.DateTimeFormat('en-CA', { timeZone: db.profile.timezone }).format(new Date())
+        if (target && target.last_completed_date === body.p_today && body.p_today === localToday) {
+          return json(route, { code: 'P0002', message: 'already_completed' }, 400)
+        }
         const event = applyCompleteTask(
           db,
           body.p_task as string,

@@ -45,7 +45,17 @@ test('the most urgent task is marked as next, and only when there is a choice', 
   await expect(next).toHaveCount(1)
   await expect(next).toContainText('לנקות שירותים')
   await expect(next.locator('.badge-next')).toHaveText('הדבר הבא')
-  await expect(page.locator('.today-urgent')).toHaveText('הכי דחוף: לנקות שירותים')
+})
+
+test('the first card on Today comes before the helpers under it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await seed(page, makeFakeDb({ tasks: [task('dish', 'להכניס מדיח'), task('wc', 'לנקות שירותים', { due_date: shift(-3) })] }))
+  await page.goto('/')
+  const first = await page.locator('.task-card').first().boundingBox()
+  const last = await page.locator('.task-card').last().boundingBox()
+  const picker = await page.locator('.minutes-picker').boundingBox()
+  expect(first!.y).toBeLessThan(844 / 3)
+  expect(picker!.y).toBeGreaterThan(last!.y)
 })
 
 test('a single waiting task is not called out as next', async ({ page }) => {

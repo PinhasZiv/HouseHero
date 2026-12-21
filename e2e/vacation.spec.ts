@@ -56,7 +56,7 @@ test('going on vacation freezes my own tasks, and coming back restarts them toda
   await expect(frozen.locator('summary')).toContainText('(1)')
   // ...while the shared one carries on for whoever is home.
   await expect(page.locator('.task-due', { hasText: 'להוציא זבל' })).toBeVisible()
-  await expect(page.getByText('משימה אחת ממתינה')).toBeVisible()
+  await expect(page.getByText('0 מתוך 1 טופלו היום')).toBeVisible()
 
   await page.locator('.vacation-banner').getByRole('button', { name: 'חזרתי' }).click()
   await expect(page.getByText('ברוכים השבים! המשימות מתחילות מחדש מהיום.')).toBeVisible()
