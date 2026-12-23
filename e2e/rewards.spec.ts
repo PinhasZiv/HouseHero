@@ -244,6 +244,8 @@ test.describe('rewards', () => {
     await expect(card).toContainText('יש לכם יחד 200 מתוך 200')
     await expect(card.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '200')
     // A preview for review: CI keeps e2e-previews/ as a downloadable artifact.
+    // Taken once the screen's fade-in has finished.
+    await page.waitForTimeout(800)
     await page.screenshot({ path: 'e2e-previews/shared-reward-ready.png' })
     await card.getByRole('button', { name: 'בקשת מימוש משותף של ספא' }).click()
 
