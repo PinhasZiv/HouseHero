@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module'
 import { expect, test, type Page } from '@playwright/test'
+import { cardAction } from './support/cardAction'
 import { FAKE_SPACE_ID, FAKE_USER_ID, installSupabaseMock, makeFakeDb, seedSession, type FakeDb, type FakePlant, type FakeTask } from './support/mockSupabase'
 
 // Every screen, in both themes, through axe-core's WCAG 2.2 AA rules - and
@@ -261,7 +262,7 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(await smallTargets(page)).toEqual([])
       await page.keyboard.press('Escape')
 
-      await page.getByRole('button', { name: 'השהיית התזכורת של בזיליקום' }).click()
+      await cardAction(page.locator('.plant-card', { hasText: 'בזיליקום' }), 'השהיית התזכורת של בזיליקום')
       await expect(page.locator('.sheet')).toBeVisible()
       await page.waitForTimeout(300)
       expect(await axeViolations(page)).toEqual([])
@@ -269,7 +270,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.keyboard.press('Escape')
 
       await page.getByRole('tab', { name: 'כל הצמחים' }).click()
-      await page.getByRole('button', { name: 'עריכת בזיליקום' }).click()
+      await cardAction(page.locator('.plant-card', { hasText: 'בזיליקום' }), 'עריכת בזיליקום')
       await expect(page.locator('.sheet', { hasText: 'עריכת צמח' })).toBeVisible()
       await page.waitForTimeout(300)
       expect(await axeViolations(page)).toEqual([])

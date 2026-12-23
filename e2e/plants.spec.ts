@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { cardAction } from './support/cardAction'
 import {
   FAKE_SPACE_ID,
   FAKE_USER_ID,
@@ -95,7 +96,7 @@ test.describe('managing plants', () => {
     expect(db.plants).toHaveLength(1)
     expect(db.plants![0]).toMatchObject({ name: 'פיקוס', period_days: 14, notes: 'חצי כוס', space_id: FAKE_SPACE_ID, next_due_date: appToday() })
 
-    await page.getByRole('button', { name: 'עריכת פיקוס' }).click()
+    await cardAction(page.locator('.plant-card', { hasText: 'פיקוס' }), 'עריכת פיקוס')
     const edit = page.locator('.sheet', { hasText: 'עריכת צמח' })
     await edit.getByLabel('שם', { exact: true }).fill('פיקוס בסלון')
     await edit.getByRole('button', { name: 'פעם בשבוע', exact: true }).click()
@@ -104,7 +105,7 @@ test.describe('managing plants', () => {
     await expect(page.locator('.plant-card', { hasText: 'פיקוס בסלון' })).toBeVisible()
     expect(db.plants![0]).toMatchObject({ name: 'פיקוס בסלון', period_days: 7 })
 
-    await page.getByRole('button', { name: 'עריכת פיקוס בסלון' }).click()
+    await cardAction(page.locator('.plant-card', { hasText: 'פיקוס בסלון' }), 'עריכת פיקוס בסלון')
     await page.locator('.sheet', { hasText: 'עריכת צמח' }).getByRole('button', { name: 'מחיקת הצמח' }).click()
     await page.locator('.sheet', { hasText: 'למחוק את פיקוס בסלון?' }).getByRole('button', { name: 'מחיקת הצמח' }).click()
     await expect(page.locator('.plant-card', { hasText: 'פיקוס בסלון' })).toHaveCount(0)
@@ -252,7 +253,7 @@ test.describe('snoozing', () => {
     const db = makeFakeDb({ plants: [plant('basil', 'בזיליקום', { period_days: 7, next_due_date: shift(-1), last_watered_date: null, last_watered_by: null })] })
     await open(page, db)
     const card = page.locator('.plant-card', { hasText: 'בזיליקום' })
-    await card.getByRole('button', { name: /השהיית התזכורת/ }).click()
+    await cardAction(card, /השהיית התזכורת/)
     const sheet = page.locator('.sheet', { hasText: 'השהיית תזכורת' })
     await expect(sheet.getByText('בזיליקום')).toBeVisible()
     // PlantShare's presets: half an hour, an hour, three hours, or a custom time.
@@ -408,7 +409,7 @@ test.describe('"the soil is still moist"', () => {
     const db = makeFakeDb({ plants: [plant('basil', 'בזיליקום', { period_days: 3, next_due_date: appToday(), last_watered_date: shift(-3) })] })
     await open(page, db)
 
-    await page.getByRole('button', { name: 'בדקתי את בזיליקום, האדמה עוד לחה' }).click()
+    await cardAction(page.locator('.plant-card', { hasText: 'בזיליקום' }), 'בדקתי את בזיליקום, האדמה עוד לחה')
     await expect(page.locator('.toast')).toContainText('בזיליקום יחכה עוד יום')
     expect(db.plants![0].next_due_date).toBe(shift(1))
     expect(db.plants![0].last_watered_date).toBe(shift(-3))
@@ -448,5 +449,43 @@ test.describe('"the soil is still moist"', () => {
     await expect(page.locator('.toast')).toContainText('בזיליקום יקבל מים מעכשיו כל 5 ימים')
     expect(db.plants![0].period_days).toBe(5)
     await expect(suggestion).toHaveCount(0)
+  })
+})
+
+test.describe('plant card actions', () => {
+  test('a due plant keeps its name on one line, with its options behind one "more" button', async ({ page }) => {
+    // A phone-sized screen, where the old side buttons pushed the name onto two lines.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ colorScheme: 'dark' })
+    const db = makeFakeDb({
+      plants: [
+        plant('basil', 'בזיליקום', { period_days: 3, next_due_date: shift(-1), last_watered_date: shift(-4) }),
+        plant('sage', 'מרווה', { period_days: 3, next_due_date: appToday(), last_watered_date: shift(-3) }),
+      ],
+    })
+    await open(page, db)
+
+    const card = page.locator('.plant-card', { hasText: 'בזיליקום' })
+    await expect(card.locator('.card-action')).toHaveCount(1)
+    await expect(card.getByRole('button', { name: 'פעולות נוספות: בזיליקום' })).toBeVisible()
+    const name = card.locator('.plant-name')
+    const lineHeight = await name.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.3)
+    expect((await name.boundingBox())!.height).toBeLessThan(lineHeight * 1.5)
+
+    // A preview for review: CI keeps e2e-previews/ as a downloadable artifact.
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: 'e2e-previews/plants-more.png' })
+
+    await card.getByRole('button', { name: 'פעולות נוספות: בזיליקום' }).click()
+    const menu = page.getByRole('dialog', { name: 'בזיליקום' })
+    await expect(menu.getByRole('button', { name: 'בדקתי את בזיליקום, האדמה עוד לחה' })).toContainText('עוד לחה')
+    await expect(menu.getByRole('button', { name: 'השהיית התזכורת של בזיליקום' })).toContainText('השהיה')
+    await page.waitForTimeout(400)
+    await page.screenshot({ path: 'e2e-previews/plants-more-open.png' })
+
+    // Choosing an option closes the menu and does it.
+    await menu.getByRole('button', { name: 'בדקתי את בזיליקום, האדמה עוד לחה' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect.poll(() => db.plants!.find((p) => p.id === 'basil')!.next_due_date).toBe(shift(1))
   })
 })
