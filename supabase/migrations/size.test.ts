@@ -48,7 +48,7 @@ describe.each(sqlFiles)('%s fits in the Supabase SQL editor', (name) => {
 })
 
 describe('required migration files are present in order', () => {
-  it('has exactly the twenty-nine parts, in filename order', () => {
+  it('has exactly the thirty parts, in filename order', () => {
     expect(sqlFiles).toEqual([
       '0001_init.sql',
       '0002_tasks.sql',
@@ -79,6 +79,7 @@ describe('required migration files are present in order', () => {
       '0027_complete_once_a_day.sql',
       '0028_turns.sql',
       '0029_offline_completions.sql',
+      '0030_shared_reward_balance.sql',
     ])
   })
 })

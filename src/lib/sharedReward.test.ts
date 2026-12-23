@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { potLeft, reservedPoints, splitShares, type SharedPot } from './sharedReward'
+import { poolLeft, reservedPoints, splitShares, type SharedBalance } from './sharedReward'
 import type { RewardRedemption } from './types'
 
 const A = '4789291d-d1d4-4ddf-863f-ce60214f712d'
@@ -13,37 +13,42 @@ function redemption(patch: Partial<RewardRedemption>): RewardRedemption {
   }
 }
 
-describe('potLeft', () => {
-  it('is this week\'s points minus what shared requests took', () => {
-    const pot: SharedPot = { week_start: '2026-12-13', earned: [{ user_id: A, points: 60 }, { user_id: B, points: 40 }], used: 30 }
-    expect(potLeft(pot)).toBe(70)
+describe('poolLeft', () => {
+  it('is everyone\'s spendable points together, less what pending shared requests hold', () => {
+    const balance: SharedBalance = { members: [{ user_id: A, points: 708 }, { user_id: B, points: 370 }], held: 500 }
+    expect(poolLeft(balance)).toBe(578)
   })
 
-  it('never goes below zero, even after a completion is undone', () => {
-    expect(potLeft({ week_start: '2026-12-13', earned: [{ user_id: A, points: 10 }], used: 50 })).toBe(0)
-    expect(potLeft(null)).toBe(0)
+  it('counts points whenever they were earned, and never goes below zero', () => {
+    expect(poolLeft({ members: [{ user_id: A, points: 10 }], held: 50 })).toBe(0)
+    expect(poolLeft(null)).toBe(0)
   })
 })
 
 describe('splitShares', () => {
-  it('splits in proportion to this week\'s points, like the database', () => {
+  it('splits in proportion to what each can spend, like the database', () => {
     // Checked against approve_redemption() on a copy of the real data:
-    // 60 and 40 points, a 50-point reward -> 30 and 20.
-    const shares = splitShares(50, [{ user_id: B, points: 40 }, { user_id: A, points: 60 }])
-    expect(Object.fromEntries(shares)).toEqual({ [A]: 30, [B]: 20 })
+    // 708 and 370 points, a 500-point reward -> 329 and 171.
+    const shares = splitShares(500, [{ user_id: B, points: 370 }, { user_id: A, points: 708 }])
+    expect(Object.fromEntries(shares)).toEqual({ [A]: 329, [B]: 171 })
   })
 
-  it('always adds up to the cost exactly', () => {
-    const shares = splitShares(7, [{ user_id: A, points: 1 }, { user_id: B, points: 1 }, { user_id: 'c', points: 1 }])
-    expect([...shares.values()].reduce((a, b) => a + b)).toBe(7)
+  it('works when one person alone has enough, and the other little', () => {
+    const shares = splitShares(100, [{ user_id: A, points: 300 }, { user_id: B, points: 0 }])
+    expect(Object.fromEntries(shares)).toEqual({ [A]: 100 })
   })
 
-  it('leaves out anyone who earned nothing this week', () => {
-    const shares = splitShares(20, [{ user_id: A, points: 15 }, { user_id: B, points: 0 }])
-    expect(Object.fromEntries(shares)).toEqual({ [A]: 20 })
+  it('takes everything when together they have exactly enough, and nobody gives more than they have', () => {
+    const shares = splitShares(7, [{ user_id: A, points: 4 }, { user_id: B, points: 3 }])
+    expect(Object.fromEntries(shares)).toEqual({ [A]: 4, [B]: 3 })
+    const three = splitShares(10, [{ user_id: A, points: 5 }, { user_id: B, points: 4 }, { user_id: 'c', points: 2 }])
+    expect([...three.values()].reduce((a, b) => a + b)).toBe(10)
+    expect(three.get('c')).toBeLessThanOrEqual(2)
+    expect(three.get(B)).toBeLessThanOrEqual(4)
   })
 
-  it('is empty when nobody earned anything', () => {
+  it('is empty when together there isn\'t enough', () => {
+    expect(splitShares(20, [{ user_id: A, points: 5 }]).size).toBe(0)
     expect(splitShares(20, []).size).toBe(0)
   })
 })
