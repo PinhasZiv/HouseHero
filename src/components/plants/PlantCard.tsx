@@ -4,7 +4,8 @@ import type { Plant } from '../../lib/plants/types'
 import { waterLevel } from '../../lib/plants/waterLevel'
 import { formatSnoozeUntil, personLabel, relativeDay, type PersonLabel } from '../../lib/format'
 import { useI18n, type Language } from '../../lib/i18n'
-import { CheckIcon, ClockIcon, DropIcon, PencilIcon, UndoIcon } from '../Icons'
+import { CheckIcon, ClockIcon, DotsIcon, DropIcon, PencilIcon, UndoIcon } from '../Icons'
+import { CardActionsSheet } from '../CardActionsSheet'
 
 interface PlantCardProps {
   plant: Plant
@@ -50,6 +51,7 @@ export function PlantCard({
 }: PlantCardProps) {
   const { t, language } = useI18n()
   const [busy, setBusy] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const info = classify(plant, today)
   const level = Math.round(waterLevel(plant, today) * 100)
 
@@ -71,6 +73,27 @@ export function PlantCard({
     if (canCheck) return void run(onWater)
     if (canUncheck) return void run(onUnwater)
   }
+
+  // The same rule as a task card: "resume" stays on the card, and the other
+  // occasional actions sit on it only when there is just one of them -
+  // otherwise they go behind one "more" button, so the name keeps its room.
+  type PlantAction = { id: string; aria: string; label: string; icon: JSX.Element; run: () => void | Promise<void> }
+  const pinned: PlantAction[] = []
+  const occasional: PlantAction[] = []
+  if (onCancelSnooze) {
+    pinned.push({ id: 'resume', aria: t.plants.plant.cancelSnoozeAria(plant.name), label: t.plants.plant.cancelSnooze, icon: <UndoIcon size={18} />, run: () => run(onCancelSnooze) })
+  }
+  if (onStillMoist && (info.status === 'due' || info.status === 'late') && !snoozedUntil) {
+    occasional.push({ id: 'moist', aria: t.plants.plant.stillMoistAria(plant.name), label: t.plants.plant.stillMoist, icon: <DropIcon size={18} />, run: () => run(onStillMoist) })
+  }
+  if (onSnooze) {
+    occasional.push({ id: 'snooze', aria: t.plants.plant.snoozeAria(plant.name), label: t.plants.plant.snooze, icon: <ClockIcon size={18} />, run: onSnooze })
+  }
+  if (onEdit) {
+    occasional.push({ id: 'edit', aria: t.plants.plant.editAria(plant.name), label: t.task.actionEdit, icon: <PencilIcon size={17} />, run: onEdit })
+  }
+  const inline = occasional.length <= 1 ? [...pinned, ...occasional] : pinned
+  const menu = occasional.length <= 1 ? [] : occasional
 
   return (
     <article className={`plant-card plant-${info.status}`}>
@@ -125,50 +148,35 @@ export function PlantCard({
         </p>
       </button>
 
-      {onStillMoist && (info.status === 'due' || info.status === 'late') && !snoozedUntil && (
+      {inline.map((action) => (
+        <button
+          key={action.id}
+          type="button"
+          className="icon-button card-action"
+          onClick={() => void action.run()}
+          disabled={busy && action.id !== 'edit'}
+          aria-label={action.aria}
+        >
+          {action.icon}
+          <span className="card-action-label" aria-hidden="true">{action.label}</span>
+        </button>
+      ))}
+
+      {menu.length > 0 && (
         <button
           type="button"
-          className="water-button water-button-muted"
-          onClick={() => void run(onStillMoist)}
+          className="icon-button card-action"
+          onClick={() => setMenuOpen(true)}
           disabled={busy}
-          aria-label={t.plants.plant.stillMoistAria(plant.name)}
+          aria-label={t.task.moreActionsAria(plant.name)}
+          aria-haspopup="dialog"
         >
-          <DropIcon size={20} />
-          <span>{t.plants.plant.stillMoist}</span>
+          <DotsIcon size={18} />
+          <span className="card-action-label" aria-hidden="true">{t.task.actionMore}</span>
         </button>
       )}
 
-      {onSnooze && (
-        <button
-          type="button"
-          className="water-button water-button-muted"
-          onClick={onSnooze}
-          disabled={busy}
-          aria-label={t.plants.plant.snoozeAria(plant.name)}
-        >
-          <ClockIcon size={20} />
-          <span>{t.plants.plant.snooze}</span>
-        </button>
-      )}
-
-      {onCancelSnooze && (
-        <button
-          type="button"
-          className="water-button water-button-muted"
-          onClick={() => void run(onCancelSnooze)}
-          disabled={busy}
-          aria-label={t.plants.plant.cancelSnoozeAria(plant.name)}
-        >
-          <UndoIcon size={20} />
-          <span>{busy ? '...' : t.plants.plant.cancelSnooze}</span>
-        </button>
-      )}
-
-      {onEdit && (
-        <button type="button" className="icon-button" onClick={onEdit} aria-label={t.plants.plant.editAria(plant.name)}>
-          <PencilIcon size={17} />
-        </button>
-      )}
+      {menuOpen && <CardActionsSheet title={plant.name} items={menu} onClose={() => setMenuOpen(false)} />}
     </article>
   )
 }
