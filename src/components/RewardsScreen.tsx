@@ -12,7 +12,7 @@ import { PointsBar } from './PointsBar'
 import { ConfirmSheet } from './ConfirmSheet'
 import { PencilIcon, PlusIcon } from './Icons'
 import type { Reward, RewardKind, RewardRedemption } from '../lib/types'
-import { potLeft, reservedPoints, splitShares, type SharedPot } from '../lib/sharedReward'
+import { poolLeft, reservedPoints, splitShares, type SharedBalance } from '../lib/sharedReward'
 import { Trophy } from './Illustrations'
 
 interface RewardDraft {
@@ -154,7 +154,7 @@ export function RewardsScreen() {
 
   const [rewards, setRewards] = useState<Reward[]>([])
   const [redemptions, setRedemptions] = useState<RewardRedemption[]>([])
-  const [pot, setPot] = useState<SharedPot | null>(null)
+  const [balance, setBalance] = useState<SharedBalance | null>(null)
   const [loading, setLoading] = useState(true)
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<Reward | null>(null)
@@ -168,11 +168,11 @@ export function RewardsScreen() {
     ])
     setRewards(nextRewards)
     setRedemptions(nextRedemptions)
-    // Only a home with a shared reward needs this week's pot. If it can't be
-    // read, the shared card just shows nothing earned rather than failing
+    // Only a home with a shared reward needs everyone's points. If they
+    // can't be read, the shared card just shows none rather than failing
     // the whole screen.
     if (nextRewards.some((reward) => reward.kind === 'shared')) {
-      setPot(await api.fetchSharedPot(currentSpace.id, today).catch(() => null))
+      setBalance(await api.fetchSharedBalance(currentSpace.id).catch(() => null))
     }
     setLoading(false)
   }
@@ -212,7 +212,7 @@ export function RewardsScreen() {
   // server refuses a request that does not fit in what is left.
   const reserved = reservedPoints(redemptions, selfId)
   const available = profile.spendable_points - reserved
-  const together = potLeft(pot)
+  const together = poolLeft(balance)
 
   function sharesText(shares: Map<string, number> | Record<string, number>): string {
     const entries = shares instanceof Map ? [...shares] : Object.entries(shares)
@@ -330,12 +330,8 @@ export function RewardsScreen() {
             const shared = redemption.kind === 'shared'
             const requester = people.get(redemption.requested_by)
             const requesterName = requester?.display_name || requester?.email || t.task.someoneElse
-            // What approving would take from whom - only knowable for this
-            // week's pot, which is the one this screen has.
-            const preview =
-              shared && !mine && pot && redemption.week_start === pot.week_start
-                ? splitShares(redemption.cost, pot.earned)
-                : null
+            // What approving would take from whom, from what each can spend now.
+            const preview = shared && !mine && balance ? splitShares(redemption.cost, balance.members) : null
             return (
               <article key={redemption.id} className="task-card">
                 <div className="task-main">

@@ -17,7 +17,7 @@ import type {
 } from './types'
 import type { EndCondition, RecurrenceMode, TaskType } from './taskDue'
 import type { Pause } from './pauses'
-import type { SharedPot } from './sharedReward'
+import type { SharedBalance } from './sharedReward'
 
 // Thin wrappers over the queries the screens need. Errors are thrown rather
 // than returned so callers can use one try/catch per user action, and RLS does
@@ -541,14 +541,14 @@ export async function fetchRedemptions(spaceId: string): Promise<RewardRedemptio
   return (data ?? []) as RewardRedemption[]
 }
 
-/** This week's points in the home and what shared requests already took. */
-export async function fetchSharedPot(spaceId: string, today: string): Promise<SharedPot> {
-  const { data, error } = await supabase.rpc('shared_pot', { p_space: spaceId, p_today: today })
+/** What each member can spend now, and what pending shared requests hold. */
+export async function fetchSharedBalance(spaceId: string): Promise<SharedBalance> {
+  const { data, error } = await supabase.rpc('shared_balance', { p_space: spaceId })
   if (error) throw error
-  return data as SharedPot
+  return data as SharedBalance
 }
 
-/** Asks to use a shared reward from this week's points; someone else approves. */
+/** Asks to use a shared reward from the home's points; someone else approves. */
 export async function requestSharedRedemption(rewardId: string, today: string): Promise<RewardRedemption> {
   const { data, error } = await supabase.rpc('request_shared_redemption', { p_reward: rewardId, p_today: today }).single()
   if (error) {

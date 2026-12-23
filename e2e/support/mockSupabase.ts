@@ -413,25 +413,21 @@ function applySkipTask(db: FakeDb, taskId: string, today: string) {
 }
 
 /** Applies undo_last_skip()'s rules - restores the snapshot the most recent skip captured. */
-/** Mirrors shared_pot(): this week's points per person (Sunday to Saturday)
- *  and what shared requests already took. */
-function sharedPot(db: FakeDb, today: string) {
-  const [y, m, d] = today.split('-').map(Number)
-  const start = new Date(Date.UTC(y, m - 1, d))
-  start.setUTCDate(start.getUTCDate() - start.getUTCDay())
-  const end = new Date(start)
-  end.setUTCDate(end.getUTCDate() + 6)
-  const weekStart = start.toISOString().slice(0, 10)
-  const weekEnd = end.toISOString().slice(0, 10)
-  const byUser = new Map<string, number>()
-  for (const c of db.taskCompletions) {
-    if (c.completed_on < weekStart || c.completed_on > weekEnd) continue
-    byUser.set(c.user_id, (byUser.get(c.user_id) ?? 0) + c.points_awarded)
-  }
-  const used = db.redemptions
-    .filter((r) => r.kind === 'shared' && r.week_start === weekStart && (r.status === 'pending' || r.status === 'approved'))
+/** Mirrors shared_balance(): what each member can spend now (their points,
+ *  less their own pending personal requests), and what pending shared
+ *  requests hold. */
+function sharedBalance(db: FakeDb) {
+  const people = [db.profile, ...db.otherPeople]
+  const members = people.map((person) => {
+    const reserved = db.redemptions
+      .filter((r) => r.requested_by === person.id && r.status === 'pending' && (r.kind ?? 'personal') === 'personal')
+      .reduce((sum, r) => sum + r.cost, 0)
+    return { user_id: person.id, points: Math.max(0, person.spendable_points - reserved) }
+  })
+  const held = db.redemptions
+    .filter((r) => r.kind === 'shared' && r.status === 'pending')
     .reduce((sum, r) => sum + r.cost, 0)
-  return { week_start: weekStart, earned: [...byUser].map(([user_id, points]) => ({ user_id, points })), used }
+  return { members, held }
 }
 
 function applyUndoLastSkip(db: FakeDb, taskId: string) {
@@ -527,18 +523,18 @@ export async function installSupabaseMock(page: Page, db: FakeDb): Promise<void>
         if (!task) return json(route, { message: 'nothing_to_undo' }, 404)
         return json(route, wantsSingle ? task : [task])
       }
-      if (fn === 'shared_pot') {
-        return json(route, sharedPot(db, body.p_today as string))
+      if (fn === 'shared_balance') {
+        return json(route, sharedBalance(db))
       }
       if (fn === 'request_shared_redemption') {
-        // Mirrors request_shared_redemption(): this week's points left after
-        // other shared requests have to cover the goal.
+        // Mirrors request_shared_redemption(): everyone's spendable points
+        // together, less pending shared requests, have to cover the cost.
         const reward = db.rewards.find((r) => r.id === body.p_reward)
         if (!reward) return json(route, { message: 'no_such_reward' }, 404)
         if (reward.kind !== 'shared') return json(route, { message: 'not_shared' }, 400)
-        const pot = sharedPot(db, body.p_today as string)
-        const earned = pot.earned.reduce((sum, row) => sum + row.points, 0)
-        if (earned - pot.used < reward.cost) return json(route, { message: 'insufficient_points' }, 400)
+        const balance = sharedBalance(db)
+        const pool = balance.members.reduce((sum, row) => sum + row.points, 0)
+        if (pool - balance.held < reward.cost) return json(route, { message: 'insufficient_points' }, 400)
         const redemption: FakeRedemption = {
           id: `redemption-${db.redemptions.length + 1}`,
           space_id: reward.space_id,
@@ -551,7 +547,7 @@ export async function installSupabaseMock(page: Page, db: FakeDb): Promise<void>
           requested_at: new Date().toISOString(),
           decided_at: null,
           kind: 'shared',
-          week_start: pot.week_start,
+          week_start: null,
           shares: null,
         }
         db.redemptions.push(redemption)
@@ -592,24 +588,26 @@ export async function installSupabaseMock(page: Page, db: FakeDb): Promise<void>
           return json(route, { message: fn === 'approve_redemption' ? 'cannot_approve_own_request' : 'cannot_reject_own_request' }, 403)
         }
         if (fn === 'approve_redemption' && redemption.kind === 'shared') {
-          // Mirrors approve_redemption(): everyone gives up a part in
-          // proportion to what they earned that week, the top earner the rest.
-          const pot = sharedPot(db, redemption.week_start as string)
-          const rows = pot.earned.filter((row) => row.points > 0).sort((a, b) => a.points - b.points || (a.user_id < b.user_id ? 1 : -1))
+          // Mirrors approve_redemption(): in proportion to what each can
+          // spend; leftover points one at a time to whoever has room.
+          const rows = sharedBalance(db).members
+            .filter((row) => row.points > 0)
+            .sort((a, b) => b.points - a.points || (a.user_id < b.user_id ? -1 : 1))
           const total = rows.reduce((sum, row) => sum + row.points, 0)
+          if (total < redemption.cost) return json(route, { message: 'insufficient_points' }, 400)
+          const parts = rows.map((row) => Math.floor((redemption.cost * row.points) / total))
+          let left = redemption.cost - parts.reduce((sum, part) => sum + part, 0)
+          for (let k = 0; left > 0; k = (k + 1) % rows.length) {
+            if (parts[k] < rows[k].points) { parts[k] += 1; left -= 1 }
+          }
           const people = [db.profile, ...db.otherPeople]
           const shares: Record<string, number> = {}
-          let given = 0
-          rows.forEach((row, index) => {
-            const share = index < rows.length - 1 ? Math.round((redemption.cost * row.points) / total) : redemption.cost - given
-            given += share
-            if (share > 0) shares[row.user_id] = share
+          rows.forEach((row, k) => {
+            if (parts[k] > 0) {
+              shares[row.user_id] = parts[k]
+              people.find((p) => p.id === row.user_id)!.spendable_points -= parts[k]
+            }
           })
-          for (const [userId, share] of Object.entries(shares)) {
-            const person = people.find((p) => p.id === userId)
-            if (!person || person.spendable_points < share) return json(route, { message: 'insufficient_points' }, 400)
-          }
-          for (const [userId, share] of Object.entries(shares)) people.find((p) => p.id === userId)!.spendable_points -= share
           redemption.shares = shares
           redemption.status = 'approved'
           redemption.approved_by = FAKE_USER_ID
