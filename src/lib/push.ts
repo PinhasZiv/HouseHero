@@ -23,6 +23,51 @@ function urlBase64ToUint8Array(base64: string): Uint8Array {
   return Uint8Array.from(raw, (char) => char.charCodeAt(0))
 }
 
+/**
+ * What the person themselves chose on this device: 'on' once reminders were
+ * switched on here, 'off' once they were switched off (or declined) here,
+ * null when they never said. It is what tells reminders that went missing -
+ * worth a warning, and worth putting back - from reminders nobody wants here.
+ */
+export type PushChoice = 'on' | 'off'
+
+export const PUSH_CHOICE_KEY = 'househero.push.choice'
+
+export function readPushChoice(): PushChoice | null {
+  try {
+    const saved = localStorage.getItem(PUSH_CHOICE_KEY)
+    return saved === 'on' || saved === 'off' ? saved : null
+  } catch {
+    return null
+  }
+}
+
+function rememberPushChoice(choice: PushChoice): void {
+  try {
+    localStorage.setItem(PUSH_CHOICE_KEY, choice)
+  } catch {
+    // Storage blocked: the choice just will not outlive this visit.
+  }
+}
+
+/** Whether this is a device reminders are expected on: a phone, or the installed app. */
+export function expectsReminders(): boolean {
+  return isInstalled() || window.matchMedia('(pointer: coarse)').matches
+}
+
+/**
+ * Whether Today should say that reminders are off here. Always when they were
+ * on and stopped; never when they were switched off on purpose. With no choice
+ * on record, only on a phone that was never asked - a phone that wiped the
+ * site's storage looks exactly like that.
+ */
+export function shouldWarnRemindersOff(state: PushState | null, choice: PushChoice | null, expected: boolean): boolean {
+  if (state !== 'prompt' && state !== 'denied') return false
+  if (choice === 'off') return false
+  if (choice === 'on') return true
+  return expected && state === 'prompt'
+}
+
 export function pushSupported(): boolean {
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 }
@@ -53,6 +98,7 @@ export async function currentPushState(): Promise<PushState> {
   if (!pushSupported()) return 'unsupported'
   if (!VAPID_PUBLIC_KEY) return 'unconfigured'
   if (Notification.permission === 'denied') return 'denied'
+  if (Notification.permission !== 'granted') return 'prompt'
 
   const registration = await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL)
   const existing = await registration?.pushManager.getSubscription()
@@ -99,6 +145,7 @@ export async function enablePush(): Promise<PushState> {
   })
   if (error) throw error
 
+  rememberPushChoice('on')
   return 'subscribed'
 }
 
@@ -147,7 +194,7 @@ export async function replacePushSubscription(): Promise<PushState> {
 }
 
 /**
- * Called once a signed-in session is confirmed. Puts back a subscription the
+ * Called by checkPush(), signed in. Puts back a subscription the
  * phone dropped, and replaces one the push service has stopped accepting -
  * both silently, with no prompt of any kind, and only when permission was
  * already granted.
@@ -156,23 +203,52 @@ export async function replacePushSubscription(): Promise<PushState> {
  * fetch - opening the app after it sat backgrounded, racing a session token
  * still being refreshed or a network interface still waking up - so it gets
  * the same retry rather than a single silent attempt.
+ *
+ * Resolves to false when the subscription needed putting back and that failed.
  */
-export async function restorePushIfGranted(): Promise<void> {
-  if (!pushSupported() || !VAPID_PUBLIC_KEY) return
-  if (Notification.permission !== 'granted') return
+export async function restorePushIfGranted(): Promise<boolean> {
+  if (!pushSupported() || !VAPID_PUBLIC_KEY) return true
+  if (Notification.permission !== 'granted') return true
+  // Switched off here on purpose: the permission stays granted, and that alone
+  // is no reason to switch them back on.
+  if (readPushChoice() === 'off') return true
   try {
     const registration = await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL)
     const local = await registration?.pushManager.getSubscription()
     const onRecord = local ? await subscriptionOnRecord(local.endpoint) : null
     const action = restoreAction(Notification.permission, Boolean(local), onRecord)
-    if (action === 'none') return
+    if (action === 'none') return true
     await withRetry(
       () => (action === 'resubscribe' ? replacePushSubscription() : enablePush()),
       COLD_START_RETRY_DELAYS_MS,
     )
+    return true
   } catch (error) {
     console.error('could not silently restore the push subscription', error)
+    return false
   }
+}
+
+let checking: Promise<PushState> | null = null
+
+/**
+ * Where reminders stand on this device, after putting back what can be put
+ * back silently. Runs when the app opens and on every return to it, so two
+ * calls close together share one check.
+ */
+export function checkPush(): Promise<PushState> {
+  checking ??= (async () => {
+    const restored = await restorePushIfGranted()
+    const state = await currentPushState()
+    // The browser can hold a subscription that never made it to the server.
+    if (state === 'subscribed' && !restored) return 'prompt'
+    // Reminders switched on before the choice was being remembered.
+    if (state === 'subscribed' && readPushChoice() === null) rememberPushChoice('on')
+    return state
+  })().finally(() => {
+    checking = null
+  })
+  return checking
 }
 
 export async function disablePush(): Promise<void> {
@@ -182,6 +258,22 @@ export async function disablePush(): Promise<void> {
 
   await supabase.from('push_subscriptions').delete().eq('endpoint', subscription.endpoint)
   await subscription.unsubscribe()
+}
+
+/**
+ * Switches reminders off here because the person asked to - unlike signing
+ * out, which removes the subscription but says nothing about wanting them.
+ */
+export async function turnOffPush(): Promise<void> {
+  const before = readPushChoice()
+  // First, so a check running meanwhile does not put the subscription back.
+  rememberPushChoice('off')
+  try {
+    await disablePush()
+  } catch (error) {
+    if (before === 'on') rememberPushChoice('on')
+    throw error
+  }
 }
 
 /**

@@ -1064,6 +1064,12 @@ button { font: inherit; cursor: pointer; }
 .today-suggestion { padding-block: 12px 4px; }
 .today-suggestion-title { margin: 0; font-size: 0.95rem; color: var(--text-muted); font-weight: 600; }
 
+/* Reminders stopped on this device: a warning, above what is waiting. */
+.reminder-warning { margin-bottom: 14px; }
+.reminder-warning h2 { margin: 0; font-size: 1rem; color: var(--late-strong); }
+.reminder-warning p { margin: 4px 0 10px; font-size: 0.92rem; color: var(--text); }
+.reminder-warning-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
 /* A task late for days: a way out under its card, not another reminder. */
 .task-card-help { flex-wrap: wrap; }
 .late-help {

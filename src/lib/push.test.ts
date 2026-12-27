@@ -5,7 +5,20 @@ import { FunctionsHttpError } from '@supabase/supabase-js'
 import { FunctionsClient } from '@supabase/functions-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setLanguage } from './i18n'
-import { restoreAction, restorePushIfGranted, sendTestNotification, signOut, testFoundGoneSubscription } from './push'
+import {
+  checkPush,
+  currentPushState,
+  enablePush,
+  PUSH_CHOICE_KEY,
+  readPushChoice,
+  restoreAction,
+  restorePushIfGranted,
+  sendTestNotification,
+  shouldWarnRemindersOff,
+  signOut,
+  testFoundGoneSubscription,
+  turnOffPush,
+} from './push'
 import { supabase } from './supabase'
 
 // send-test returns a non-2xx status for every failure case (not
@@ -217,6 +230,146 @@ describe('restorePushIfGranted', () => {
 
     expect(device.unsubscribed).toEqual([])
     expect(rpc).not.toHaveBeenCalled()
+  })
+})
+
+/** The browser's storage, starting with a saved choice or none. */
+function stubStorage(choice: 'on' | 'off' | null) {
+  const saved = new Map<string, string>(choice ? [[PUSH_CHOICE_KEY, choice]] : [])
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => saved.get(key) ?? null,
+    setItem: (key: string, value: string) => void saved.set(key, value),
+  })
+}
+
+// When Today says that reminders are off here. They once stopped for days
+// with nothing on screen saying so - but someone who switched them off, or a
+// computer nobody ever wanted them on, must not be nagged about it.
+describe('shouldWarnRemindersOff', () => {
+  it('warns when reminders were on here and stopped, or got blocked', () => {
+    expect(shouldWarnRemindersOff('prompt', 'on', false)).toBe(true)
+    expect(shouldWarnRemindersOff('denied', 'on', false)).toBe(true)
+  })
+
+  it('stays quiet when they were switched off here on purpose', () => {
+    expect(shouldWarnRemindersOff('prompt', 'off', true)).toBe(false)
+    expect(shouldWarnRemindersOff('denied', 'off', true)).toBe(false)
+  })
+
+  it('with no choice on record, warns only on a phone that was never asked', () => {
+    expect(shouldWarnRemindersOff('prompt', null, true)).toBe(true)
+    expect(shouldWarnRemindersOff('prompt', null, false)).toBe(false)
+    expect(shouldWarnRemindersOff('denied', null, true)).toBe(false)
+  })
+
+  it('stays quiet while they work, before the check is back, and where they cannot work', () => {
+    expect(shouldWarnRemindersOff('subscribed', 'on', true)).toBe(false)
+    expect(shouldWarnRemindersOff(null, 'on', true)).toBe(false)
+    expect(shouldWarnRemindersOff('unsupported', 'on', true)).toBe(false)
+    expect(shouldWarnRemindersOff('unconfigured', 'on', true)).toBe(false)
+  })
+})
+
+describe('checkPush', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('puts back a subscription the server dropped, and reports it as on', async () => {
+    stubSubscribedDevice('https://push.example/dead')
+    stubStorage('on')
+    stubRecord(false)
+    vi.spyOn(supabase, 'rpc').mockResolvedValue({ error: null } as never)
+
+    expect(await checkPush()).toBe('subscribed')
+  })
+
+  it('reports reminders as off when the permission was reset', async () => {
+    stubSubscribedDevice('https://push.example/live')
+    stubStorage('on')
+    vi.stubGlobal('Notification', { permission: 'default' })
+    const rpc = vi.spyOn(supabase, 'rpc')
+
+    expect(await checkPush()).toBe('prompt')
+    expect(rpc).not.toHaveBeenCalled()
+    // Still wanted here: that is what makes it worth a warning.
+    expect(readPushChoice()).toBe('on')
+  })
+
+  it('reports reminders as off when the fresh subscription never reached the server', async () => {
+    vi.useFakeTimers()
+    stubSubscribedDevice('https://push.example/dead')
+    stubStorage('on')
+    stubRecord(false)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(supabase, 'rpc').mockResolvedValue({ error: new Error('server down') } as never)
+
+    const result = checkPush()
+    await vi.runAllTimersAsync()
+
+    expect(await result).toBe('prompt')
+  })
+
+  it('does not switch reminders back on after they were switched off on purpose', async () => {
+    const device = stubSubscribedDevice('')
+    stubStorage('off')
+    const rpc = vi.spyOn(supabase, 'rpc').mockResolvedValue({ error: null } as never)
+
+    expect(await checkPush()).toBe('prompt')
+    expect(device.subscribedCount).toBe(0)
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('notes that reminders are wanted here when they were on before the choice was kept', async () => {
+    stubSubscribedDevice('https://push.example/live')
+    stubStorage(null)
+    stubRecord(true)
+
+    expect(await checkPush()).toBe('subscribed')
+    expect(readPushChoice()).toBe('on')
+  })
+
+  it('shares one check between two calls close together', async () => {
+    const device = stubSubscribedDevice('')
+    stubStorage('on')
+    vi.spyOn(supabase, 'rpc').mockResolvedValue({ error: null } as never)
+
+    expect(await Promise.all([checkPush(), checkPush()])).toEqual(['subscribed', 'subscribed'])
+    expect(device.subscribedCount).toBe(1)
+  })
+})
+
+describe('the choice made on this device', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('is remembered when reminders are switched on and off', async () => {
+    stubSubscribedDevice('')
+    stubStorage(null)
+    vi.spyOn(supabase, 'rpc').mockResolvedValue({ error: null } as never)
+    vi.spyOn(supabase, 'from').mockReturnValue({ delete: () => ({ eq: async () => ({ error: null }) }) } as never)
+
+    await enablePush()
+    expect(readPushChoice()).toBe('on')
+
+    await turnOffPush()
+    expect(readPushChoice()).toBe('off')
+    expect(await currentPushState()).toBe('prompt')
+  })
+
+  it('stays "on" after signing out, which is not a choice about reminders', async () => {
+    stubSubscribedDevice('https://push.example/live')
+    stubStorage('on')
+    vi.spyOn(supabase, 'from').mockReturnValue({ delete: () => ({ eq: async () => ({ error: null }) }) } as never)
+    vi.spyOn(supabase.auth, 'signOut').mockResolvedValue({ error: null })
+
+    await signOut()
+
+    expect(readPushChoice()).toBe('on')
   })
 })
 
