@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react'
 import * as api from '../lib/api'
 import {
   currentPushState,
-  disablePush,
   enablePush,
   isInstalled,
   sendTestNotification,
   signOut,
+  turnOffPush,
   type PushState,
 } from '../lib/push'
 import { LANGUAGE_NAMES, LANGUAGES, useI18n, type Language } from '../lib/i18n'
@@ -18,16 +18,17 @@ import { useToast } from './Toast'
 export type SettingsPart = 'notifications' | 'language' | 'appearance' | 'account'
 
 export function SettingsScreen({ part }: { part: SettingsPart }) {
-  const { profile, session, setProfile } = useApp()
+  const { profile, session, setProfile, pushState: checkedPushState, setPushState } = useApp()
+  const pushState = checkedPushState ?? 'prompt'
   const { t, language, setLanguage } = useI18n()
   const toast = useToast()
-  const [pushState, setPushState] = useState<PushState>('prompt')
   const [busy, setBusy] = useState(false)
   const [theme, setTheme] = useState(readThemeChoice)
 
   useEffect(() => {
-    void currentPushState().then(setPushState)
-  }, [])
+    // Only until the app's own check is back, which can wait on a slow network.
+    void currentPushState().then((state) => setPushState((checked) => checked ?? state))
+  }, [setPushState])
 
   if (!profile || !session) return null
 
@@ -40,7 +41,7 @@ export function SettingsScreen({ part }: { part: SettingsPart }) {
         if (next === 'subscribed') toast.show(t.settings.enabled)
         if (next === 'denied') toast.show(t.settings.blockedToast, { tone: 'error' })
       } else {
-        await disablePush()
+        await turnOffPush()
         setPushState('prompt')
         toast.show(t.settings.disabled)
       }

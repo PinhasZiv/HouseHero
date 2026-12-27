@@ -149,6 +149,8 @@ export interface FakeDb {
   offline?: boolean
   /** The signed-in person's role in the space - owner unless a test says otherwise. */
   selfRole?: 'owner' | 'member'
+  /** Endpoints the server has on record in push_subscriptions. */
+  pushEndpoints?: string[]
   /** Vacation mode - see 0013_pauses.sql. */
   pauses: FakePause[]
   /** Plants moved from PlantShare - see 0019_plants.sql. */
@@ -465,6 +467,11 @@ export async function installSupabaseMock(page: Page, db: FakeDb): Promise<void>
       const fn = url.pathname.split('/rpc/').pop()
       const body = request.postDataJSON() as Record<string, unknown>
 
+      if (fn === 'claim_push_subscription') {
+        const { p_endpoint } = route.request().postDataJSON() as { p_endpoint: string }
+        db.pushEndpoints = [...(db.pushEndpoints ?? []).filter((item) => item !== p_endpoint), p_endpoint]
+        return json(route, null)
+      }
       if (fn === 'complete_task') {
         // Mirrors 0027: done today already (here: by someone else, on a phone
         // this screen has not heard from) is refused, not credited twice.
@@ -1056,7 +1063,15 @@ export async function installSupabaseMock(page: Page, db: FakeDb): Promise<void>
       return json(route, rows)
     }
 
-    if (table === 'push_subscriptions') return json(route, [])
+    if (table === 'push_subscriptions') {
+      const endpoint = eqValue(url, 'endpoint')
+      const known = db.pushEndpoints ?? []
+      if (method === 'DELETE') {
+        db.pushEndpoints = known.filter((item) => item !== endpoint)
+        return json(route, [])
+      }
+      return json(route, known.filter((item) => item === endpoint).map((item) => ({ id: item })))
+    }
 
     if (table === 'pauses' && method === 'GET') return json(route, db.pauses)
 

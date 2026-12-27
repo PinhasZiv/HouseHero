@@ -20,6 +20,7 @@ import { useEditTask } from '../state/useEditTask'
 import { usePostpone } from '../state/usePostpone'
 import { usePause } from '../state/usePause'
 import { PlusIcon } from './Icons'
+import { ReminderWarning } from './ReminderWarning'
 import { TaskForm } from './TaskForm'
 import { TodayProgress } from './TodayProgress'
 import { TodaySuggestion } from './TodaySuggestion'
@@ -384,6 +385,8 @@ export function TodayScreen({ onManageTasks }: { onManageTasks: () => void }) {
           </button>
         )}
       </header>
+
+      <ReminderWarning />
 
       {vacations.map(({ spaceName, pause, self, canEnd }) => (
         <div key={pause.id} className="vacation-banner" role="status">

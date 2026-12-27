@@ -7,13 +7,15 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type Dispatch,
   type ReactNode,
+  type SetStateAction,
 } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { errorMessage } from '../lib/errors'
 import { getLanguage, isLanguage, setLanguage } from '../lib/i18n'
 import { applyCompletion, applyPending, outbox, type CompleteOp } from '../lib/outbox'
-import { restorePushIfGranted } from '../lib/push'
+import { checkPush, type PushState } from '../lib/push'
 import { reconcileReloadedTasks } from '../lib/reconcileTasks'
 import { COLD_START_RETRY_DELAYS_MS, withRetry } from '../lib/retry'
 import { clearSnapshots, readSnapshot, saveSnapshot, storedSession } from '../lib/snapshot'
@@ -54,6 +56,9 @@ interface AppContextValue {
   stale: boolean
   reload: () => Promise<void>
   setProfile: (profile: Profile) => void
+  /** Where reminders stand on this device; null until the first check is back. */
+  pushState: PushState | null
+  setPushState: Dispatch<SetStateAction<PushState | null>>
   /** Applies a task change locally so the UI does not wait for a round trip. */
   patchTask: (task: Task) => void
   removeTask: (taskId: string) => void
@@ -124,6 +129,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [authReady, setAuthReady] = useState(false)
   const [profile, setProfile] = useState<Profile | null>(null)
+  const [pushState, setPushState] = useState<PushState | null>(null)
   const [spaces, setSpaces] = useState<Space[]>([])
   const [serverTasks, setTasks] = useState<Task[]>([])
   const [people, setPeople] = useState<Map<string, Person>>(new Map())
@@ -460,10 +466,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // A device can wipe the push subscription along with the sign-in session
   // while leaving the OS notification permission granted. If so, this
   // silently re-subscribes - no prompt, since permission is already decided -
-  // the moment a session comes back.
+  // the moment a session comes back. The same check runs on every return to
+  // the app: a phone keeps it open in the background for days, and reminders
+  // can stop at any point in between. When they cannot be put back silently,
+  // Today says so (ReminderWarning).
   useEffect(() => {
-    if (!userId) return
-    void restorePushIfGranted()
+    if (!userId) {
+      setPushState(null)
+      return
+    }
+    let cancelled = false
+    const check = () => {
+      if (document.visibilityState !== 'visible') return
+      checkPush()
+        .then((state) => {
+          if (!cancelled) setPushState(state)
+        })
+        .catch((cause) => console.error('could not check the push subscription', cause))
+    }
+    check()
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      cancelled = true
+      document.removeEventListener('visibilitychange', check)
+    }
   }, [userId])
 
   const setCurrentSpaceId = useCallback((id: string) => {
@@ -546,6 +572,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       stale,
       reload,
       setProfile,
+      pushState,
+      setPushState,
       patchTask,
       removeTask,
       snoozes,
@@ -564,7 +592,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       session, profile, spaces, tasks, people, today, currentSpaceId,
       setCurrentSpaceId, loading, authReady, error, stale, reload, patchTask, removeTask,
       snoozes, patchSnooze, reminderOverrides, patchReminderOverride, pauses, patchPause, isPaused,
-      markedToday, noteMarked, pending, unsent,
+      markedToday, noteMarked, pending, unsent, pushState,
     ],
   )
 

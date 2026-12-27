@@ -44,6 +44,8 @@ const PAIRS: [string, string][] = [
   ['--on-accent', '--accent'],
   ['--late', '--surface'],
   ['--late', '--late-soft'],
+  ['--late-strong', '--late-soft'],
+  ['--text', '--late-soft'],
   ['--on-late', '--late'],
   ['--due', '--surface'],
   ['--due', '--due-soft'],
