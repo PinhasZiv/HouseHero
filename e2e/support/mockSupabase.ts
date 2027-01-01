@@ -99,6 +99,10 @@ export interface FakeDb {
     plant_reminder_minute?: number
   }
   spaces: { id: string; name: string; invite_code: string; created_by: string; created_at: string }[]
+  /** Homes this person is not in yet, and can join by code. */
+  otherSpaces?: FakeDb['spaces']
+  /** Wrong invite codes tried this hour. */
+  wrongCodes?: number
   tasks: FakeTask[]
   snoozes: Map<string, string> // task_id -> snoozed_until, this user only
   reminderOverrides: Map<string, { hour: number; minute: number }> // task_id -> this user's own reminder time
@@ -226,7 +230,7 @@ export function makeFakeDb(overrides?: Partial<FakeDb>): FakeDb {
       {
         id: FAKE_SPACE_ID,
         name: 'הבית',
-        invite_code: 'ABC123',
+        invite_code: 'ABCD2345',
         created_by: FAKE_USER_ID,
         created_at: new Date().toISOString(),
       },
@@ -641,10 +645,22 @@ export async function installSupabaseMock(page: Page, db: FakeDb): Promise<void>
         redemption.decided_at = new Date().toISOString()
         return json(route, wantsSingle ? redemption : [redemption])
       }
+      if (fn === 'join_space_by_code') {
+        // Mirrors 0031: ten wrong codes, then every code is refused; a wrong
+        // one is an empty row, which PostgREST sends as nulls.
+        if ((db.wrongCodes ?? 0) >= 10) return json(route, { code: 'P0001', message: 'too_many_guesses' }, 400)
+        const found = db.otherSpaces?.find((s) => s.invite_code === body.p_code)
+        if (!found) {
+          db.wrongCodes = (db.wrongCodes ?? 0) + 1
+          return json(route, { id: null, name: null, invite_code: null, created_by: null, created_at: null })
+        }
+        db.spaces.push(found)
+        return json(route, found)
+      }
       if (fn === 'regenerate_invite_code') {
         const space = db.spaces.find((s) => s.id === body.p_space)
         if (!space) return json(route, { message: 'no_such_space' }, 404)
-        space.invite_code = `NEW${db.spaces.indexOf(space)}XY`.slice(0, 6)
+        space.invite_code = 'NEWC6789'
         return json(route, wantsSingle ? space : [space])
       }
       if (fn === 'start_pause') {

@@ -672,8 +672,8 @@ export const en: Strings = {
     namePlaceholder: 'Home',
     nameHint: 'You will get a code to invite the others.',
     codeLabel: 'Invite code',
-    codePlaceholder: 'ABC123',
-    codeHint: 'Ask whoever set up the space for the six-character code.',
+    codePlaceholder: 'ABCD2345',
+    codeHint: 'Ask whoever set up the space for the eight-character code.',
     create: 'Create space',
     join: 'Join',
     created: (name: string) => `"${name}" created.`,
@@ -836,6 +836,7 @@ export const en: Strings = {
   errors: {
     offline: 'No internet connection. Try again once you are back online.',
     noSuchCode: 'No space with that code. Check the letters and try again.',
+    tooManyGuesses: 'Too many wrong codes. Check the code with whoever invited you, and try again in an hour.',
     lastOwner:
       'You are the only owner of this space and there are other members in it. You can delete it for everyone, but not leave it without an owner.',
     notYourCompletion: 'Only the person who completed it can undo this.',

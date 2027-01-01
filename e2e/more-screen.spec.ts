@@ -18,7 +18,7 @@ test('More lists the space and the settings, each with what it is set to', async
   await expect(page.getByRole('heading', { level: 1, name: 'עוד' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'המרחב והחברים' })).toContainText('הבית')
   await expect(page.getByRole('button', { name: 'חופשה' })).toContainText('כבויה')
-  await expect(page.getByRole('button', { name: 'הזמנת אנשים' })).toContainText('ABC123')
+  await expect(page.getByRole('button', { name: 'הזמנת אנשים' })).toContainText('ABCD2345')
   await expect(page.getByRole('button', { name: 'שפה' })).toContainText('עברית')
   await expect(page.getByRole('button', { name: 'חשבון' })).toContainText('test@example.com')
   await expect(page.getByRole('button', { name: 'התראות' })).toBeVisible()
@@ -32,7 +32,7 @@ test('a row opens its own screen, and back returns to the list', async ({ page }
 
   await page.getByRole('button', { name: 'הזמנת אנשים' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'הזמנת אנשים' })).toBeVisible()
-  await expect(page.locator('.invite-code')).toHaveText('ABC123')
+  await expect(page.locator('.invite-code')).toHaveText('ABCD2345')
 
   await page.getByRole('button', { name: 'חזרה' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'עוד' })).toBeVisible()

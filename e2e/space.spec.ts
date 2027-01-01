@@ -71,14 +71,14 @@ test.describe('managing a space as its owner', () => {
     await page.goto('/')
     await page.getByRole('button', { name: 'עוד' }).click()
     await page.getByRole('button', { name: 'הזמנת אנשים' }).click()
-    await expect(page.locator('.invite-code')).toHaveText('ABC123')
+    await expect(page.locator('.invite-code')).toHaveText('ABCD2345')
 
     await page.getByRole('button', { name: 'יצירת קוד חדש' }).click()
     await page.locator('.sheet').getByRole('button', { name: 'יצירת קוד חדש' }).click()
 
-    await expect(page.locator('.invite-code')).not.toHaveText('ABC123')
+    await expect(page.locator('.invite-code')).not.toHaveText('ABCD2345')
     const newCode = db.spaces[0].invite_code
-    expect(newCode).not.toBe('ABC123')
+    expect(newCode).not.toBe('ABCD2345')
     await expect(page.locator('.invite-code')).toHaveText(newCode)
     await expect(page.getByText(`הקוד החדש: ${newCode}`)).toBeVisible()
   })
@@ -126,5 +126,66 @@ test.describe('managing a space as its owner', () => {
     await page.getByRole('button', { name: 'הזמנת אנשים' }).click()
     await expect(page.locator('.invite-code')).toBeVisible()
     await expect(page.getByRole('button', { name: 'יצירת קוד חדש' })).toHaveCount(0)
+  })
+})
+
+test.describe('joining a space by its code', () => {
+  const OTHER = { id: '44444444-4444-4444-8444-444444444444', name: 'המשרד', invite_code: 'WXYZ6789', created_by: DANA.id, created_at: new Date().toISOString() }
+
+  async function openJoin(page: import('@playwright/test').Page) {
+    await page.goto('/?tab=more')
+    await page.getByRole('button', { name: 'המרחב והחברים' }).click()
+    await page.getByRole('button', { name: 'יצירה או הצטרפות למרחב נוסף' }).click()
+    const sheet = page.locator('.sheet')
+    await sheet.locator('.segmented').getByRole('button', { name: 'הצטרפות' }).click()
+    return { sheet, input: sheet.locator('.code-input'), join: sheet.locator('button[type="submit"]') }
+  }
+
+  test('a code typed in small letters with a dash joins', async ({ page }) => {
+    const db = makeFakeDb({ otherSpaces: [OTHER] })
+    await seed(page, db)
+    const { input, join } = await openJoin(page)
+
+    await input.fill(' wxyz-6789 ')
+    await expect(input).toHaveValue('WXYZ6789')
+    await join.click()
+
+    await expect(page.getByText('הצטרפת ל"המשרד".')).toBeVisible()
+    expect(db.spaces).toHaveLength(2)
+  })
+
+  test('a wrong code says so and joins nothing, and too many say to wait', async ({ page }) => {
+    const db = makeFakeDb({ otherSpaces: [OTHER], wrongCodes: 9 })
+    await seed(page, db)
+    const { sheet, input, join } = await openJoin(page)
+
+    await input.fill('AAAA2222')
+    await join.click()
+    await expect(sheet.getByText('אין מרחב עם הקוד הזה. כדאי לבדוק את האותיות ולנסות שוב.')).toBeVisible()
+
+    await input.fill('WXYZ6789')
+    await join.click()
+    await expect(sheet.getByText(/^יותר מדי קודים שגויים/)).toBeVisible()
+    expect(db.spaces).toHaveLength(1)
+    // A preview for review: CI keeps e2e-previews/ as a downloadable artifact.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.screenshot({ path: 'e2e-previews/invite-too-many.png' })
+  })
+
+  test('the code fits on a small phone', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    await seed(page, makeFakeDb({}))
+    await page.goto('/?tab=more')
+    await page.getByRole('button', { name: 'הזמנת אנשים' }).click()
+    const code = page.locator('.invite-code')
+    await expect(code).toHaveText('ABCD2345')
+    const box = await code.evaluate((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return { lines: range.getClientRects().length, over: el.scrollWidth - el.clientWidth }
+    })
+    expect(box).toEqual({ lines: 1, over: 0 })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.screenshot({ path: 'e2e-previews/invite-code.png' })
   })
 })

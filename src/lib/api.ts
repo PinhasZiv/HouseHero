@@ -1,4 +1,5 @@
 import { t } from './i18n'
+import { cleanInviteCode } from './inviteCode'
 import { COLD_START_RETRY_DELAYS_MS, withRetry } from './retry'
 import { supabase } from './supabase'
 import type { CompleteOp } from './outbox'
@@ -68,12 +69,17 @@ export async function createSpace(name: string): Promise<Space> {
 
 export async function joinSpace(code: string): Promise<Space> {
   const { data, error } = await supabase
-    .rpc('join_space_by_code', { p_code: code.trim().toUpperCase() })
+    .rpc('join_space_by_code', { p_code: cleanInviteCode(code) })
     .single()
   if (error) {
+    if (error.message.includes('too_many_guesses')) throw new Error(t().errors.tooManyGuesses)
     throw new Error(error.message.includes('no_such_code') ? t().errors.noSuchCode : error.message)
   }
-  return data as Space
+  // A wrong code comes back as an empty row, not an error, so that the
+  // database keeps the count of wrong codes - see 0031_invite_codes.sql.
+  const space = data as Space | null
+  if (!space?.id) throw new Error(t().errors.noSuchCode)
+  return space
 }
 
 export async function leaveSpace(spaceId: string): Promise<void> {
