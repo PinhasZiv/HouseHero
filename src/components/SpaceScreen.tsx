@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import * as api from '../lib/api'
 import { errorMessage } from '../lib/errors'
 import { initials } from '../lib/format'
+import { cleanInviteCode } from '../lib/inviteCode'
 import { useApp } from '../state/AppState'
 import { useToast } from './Toast'
 import { useI18n } from '../lib/i18n'
@@ -380,9 +381,8 @@ export function SpaceSetup({
               <span>{t.spaceSetup.codeLabel}</span>
               <input
                 value={code}
-                onChange={(event) => setCode(event.target.value.toUpperCase())}
+                onChange={(event) => setCode(cleanInviteCode(event.target.value))}
                 placeholder={t.spaceSetup.codePlaceholder}
-                maxLength={6}
                 autoCapitalize="characters"
                 autoComplete="off"
                 className="code-input"
